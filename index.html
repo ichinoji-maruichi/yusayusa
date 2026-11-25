@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ゆさゆさくん（仮）</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1b1b22;color:#eee;font:14px system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+body{display:flex;flex-direction:column}
+#top{display:flex;gap:6px;padding:6px;align-items:center;flex-wrap:wrap;background:#262630}
+.btn{background:#3a3a48;color:#eee;border:1px solid #555;border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer}
+.btn.on{background:#d9577f;border-color:#d9577f}
+select{background:#3a3a48;color:#eee;border:1px solid #555;border-radius:6px;padding:5px}
+#padst{font-size:12px;opacity:.6;margin-left:auto}
+#addBtn,#autoBtn{display:none}body.editing #addBtn,body.editing #autoBtn{display:inline-block}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:8px;font-size:13px;z-index:7;display:none;max-width:90%;text-align:center}
+#panel input[type=text],#panel input[type=password]{width:150px;background:#1b1b22;color:#eee;border:1px solid #555;border-radius:4px;padding:4px}
+#stage{position:relative;flex:1;min-height:0;touch-action:none;overflow:hidden}
+#stage.checker{background:repeating-conic-gradient(#444 0 25%,#333 0 50%) 0 0/24px 24px}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%}
+#ov{pointer-events:none}
+#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;opacity:.7;pointer-events:none;padding:20px;line-height:1.7}
+#ehint{position:absolute;left:8px;top:8px;background:#000a;padding:6px 8px;border-radius:6px;font-size:12px;pointer-events:none;display:none;line-height:1.5}
+#panel{position:absolute;right:6px;top:6px;width:min(300px,92vw);max-height:calc(100% - 12px);overflow:auto;background:#262630ee;border:1px solid #444;border-radius:8px;padding:10px;display:none;z-index:5}
+#panel.show{display:block}
+#panel label,#selbar label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px}
+#panel input[type=range]{width:140px}
+#panel h4{margin:10px 0 4px;font-size:12px;color:#d9577f}
+#panel pre{font-size:11px;white-space:pre-wrap;margin:0;opacity:.85;line-height:1.5}
+#selbar{position:absolute;left:6px;right:6px;bottom:6px;background:#262630ee;border:1px solid #444;border-radius:8px;padding:6px 10px;display:none;z-index:4}
+#selbar .row{display:flex;align-items:center;gap:8px;font-size:13px}
+#selbar b{color:#d9577f}
+#selbar input[type=range]{flex:1}
+#xrow{display:none}
+#ctrl{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px;background:#262630}
+#ctrl button{background:#3a3a48;color:#eee;border:1px solid #555;border-radius:8px;padding:10px 2px;font-size:13px;touch-action:none}
+#ctrl button:active,#ctrl button.on{background:#d9577f}
+#uiBack{position:absolute;right:6px;bottom:6px;opacity:.35;display:none;z-index:6}
+body.noui #top,body.noui #ctrl{display:none}body.noui #uiBack{display:block}
+</style></head>
+<body>
+<div id="top">
+  <label class="btn">画像を選ぶ<input type="file" id="file" accept="image/*" hidden></label>
+  <button id="editBtn" class="btn">位置合わせ</button>
+  <button id="autoBtn" class="btn">自動配置</button>
+  <button id="addBtn" class="btn">＋揺れポイント</button>
+  <button id="viewBtn" class="btn">表示リセット</button>
+  <select id="bg"><option value="checker">背景:市松</option><option value="#00ff00">背景:緑</option><option value="#ffffff">背景:白</option><option value="#000000">背景:黒</option><option value="#808080">背景:灰</option></select>
+  <button id="setBtn" class="btn">設定</button>
+  <button id="hideBtn" class="btn">UI隠す</button>
+  <span id="padst">🎮 未接続</span>
+</div>
+<div id="stage" class="checker">
+  <canvas id="gl"></canvas><canvas id="ov"></canvas>
+  <div id="hint">画像を選ぶ（ドロップ・貼り付けもOK）<br>→「位置合わせ」で胸・目・口・足元の印を合わせてね<br><small>背景透過PNGがおすすめ</small></div>
+  <div id="ehint">印をドラッグで移動・タップで選択<br>目は睫毛ごと囲う／口は閉じた口の線に<br>空いた所をドラッグで移動・ピンチ/ホイールで拡縮</div>
+  <div id="selbar">
+    <div class="row"><b id="selName">-</b><span style="flex:1"></span><button class="btn" id="mirrorBtn">反対側にコピー</button><button class="btn" id="delBtn">削除</button></div>
+    <label>幅<input type="range" id="s_rx" min="0.005" max="0.5" step="0.001"></label>
+    <label id="lbRy">高さ<input type="range" id="s_ry" min="0.005" max="0.5" step="0.001"></label>
+    <label>角度 <span id="angV">0°</span><input type="range" id="s_a" min="-180" max="180" step="1"></label>
+    <div id="xrow">
+      <label>揺れ方<select id="s_type"><option value="0">ぷるん（中心が揺れる）</option><option value="1">ぶらぶら（線の側が根元）</option></select></label>
+      <label>やわらかさ<input type="range" id="s_soft" min="0.3" max="3" step="0.05"></label>
+    </div>
+  </div>
+  <div id="panel"></div>
+  <button id="uiBack" class="btn">UI</button>
+  <div id="toast"></div>
+</div>
+<div id="ctrl">
+  <button data-a="bL">左乳</button><button data-a="bB">両乳</button><button data-a="bR">右乳</button><button data-a="bounce">縦揺れ</button>
+  <button data-a="swayL">←横</button><button data-a="swayR">横→</button><button data-a="swing">スウィング</button><button data-a="pulse">拡縮</button>
+  <button data-a="blink">目パチ</button><button data-a="mouth">口パチ(長押し)</button><button data-a="xall">ポイント揺れ</button><button data-a="all">全部</button>
+  <button data-a="tere" id="b_tere">照れ</button><button data-a="sweat">汗</button><button data-a="heart">ハート</button><button data-a="rhythm" id="b_rhythm">リズム</button>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'),cv=$('gl'),ov=$('ov'),octx=ov.getContext('2d');
+const gl=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true});
+const XN=4;
+
+// ---------- shaders ----------
+const VS=`
+attribute vec2 aUV;
+uniform float uAsp,uA0,uA1,uS0,uS1,uBo,uSw,uSg,uPu;
+uniform vec4 uB0,uB1;
+uniform vec2 uO0,uO1,uPv,uSc,uPan;
+uniform vec4 uX[${XN}];
+uniform vec4 uXp[${XN}];
+varying vec2 vUV;
+vec2 rot(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
+vec2 brst(vec2 q,vec4 B,float a,vec2 o,float s){vec2 d=q-B.xy;float w=1.0-smoothstep(0.0,1.0,length(rot(d,-a)/B.zw));return w*o+w*d*s;}
+void main(){
+  vec2 q=vec2(aUV.x*uAsp,aUV.y);
+  vec2 p=q+brst(q,uB0,uA0,uO0,uS0)+brst(q,uB1,uA1,uO1,uS1);
+  for(int i=0;i<${XN};i++){
+    vec2 l=rot(q-uX[i].xy,-uXp[i].z)/uX[i].zw;
+    float w=1.0-smoothstep(0.0,1.0,length(l));
+    if(uXp[i].w>0.5)w*=smoothstep(-1.0,1.0,l.y);
+    p+=w*uXp[i].xy;
+  }
+  float H=max(uPv.y,0.05);
+  float hn=max(uPv.y-p.y,0.0)/H;
+  p.y=uPv.y-(uPv.y-p.y)*(1.0+uBo);
+  p.x=uPv.x+(p.x-uPv.x)*(1.0-uBo*0.5);
+  p.x+=uSw*hn;
+  p=uPv+rot(p-uPv,uSg*(0.3+0.7*hn));
+  vec2 c=vec2(uPv.x,uPv.y*0.5);
+  p=c+(p-c)*(1.0+uPu);
+  vUV=aUV;
+  gl_Position=vec4((p.x-uAsp*0.5)*uSc.x+uPan.x,-(p.y-0.5)*uSc.y+uPan.y,0.0,1.0);
+}`;
+const FS=`
+precision highp float;
+varying vec2 vUV;
+uniform sampler2D uTex;
+uniform float uAsp,uBlink,uOpen,uAL,uAR,uAM,uBlush;
+uniform vec4 uEyeL,uEyeR,uMouth,uCk0,uCk1;
+uniform vec3 uSkin,uMCol,uTCol,uBCol;
+vec2 rot(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
+vec4 tq(vec2 q){return texture2D(uTex,vec2(q.x/uAsp,q.y));}
+vec4 tl(vec4 E,float A,vec2 e){return tq(E.xy+rot(e*E.zw,A));}
+vec4 eye(vec4 col,vec2 q,vec4 E,float A){
+  if(uBlink<0.01)return col;
+  vec2 e=rot(q-E.xy,-A)/E.zw;float d=length(e);
+  if(d>=1.0)return col;
+  float s=sqrt(max(1.0-e.x*e.x,0.0));
+  float top=-s,bot=s,t=uBlink;
+  float lid=mix(top,0.35*s,t);
+  float band=0.3*s;
+  vec4 o;
+  if(e.y<lid){o=vec4(uSkin,1.0);}
+  else if(e.y<lid+band){o=tl(E,A,vec2(e.x,top+(e.y-lid)));}
+  else{
+    float f=(e.y-lid-band)/max(bot-lid-band,0.001);
+    o=mix(tl(E,A,vec2(e.x,mix(top+band,bot,f))),vec4(uSkin,1.0),smoothstep(0.3,0.9,t));
+  }
+  return mix(col,o,smoothstep(1.0,0.75,d));
+}
+vec4 mouth(vec4 col,vec2 q){
+  if(uOpen<0.01)return col;
+  vec2 e=rot(q-uMouth.xy,-uAM)/uMouth.zw;
+  if(abs(e.x)>=1.0)return col;
+  float s=pow(1.0-e.x*e.x,0.6);
+  float hu=uOpen*s*0.3,hd=uOpen*s;
+  if(e.y>-hu&&e.y<hd){
+    float yy=(e.y+hu)/(hu+hd);
+    vec3 m=mix(uMCol,uTCol,smoothstep(0.55,0.8,yy)*smoothstep(0.75,0.35,abs(e.x)));
+    float ed=min(e.y+hu,hd-e.y)/max(hu+hd,0.001);
+    m*=mix(0.55,1.0,smoothstep(0.0,0.18,ed));
+    return vec4(m,1.0);
+  }
+  if(e.y>hd+1.5||-e.y>hu+1.0)return col;
+  float yo;
+  if(e.y>=hd){yo=e.y-hd*(1.0-smoothstep(hd,hd+1.5,e.y));}
+  else{yo=e.y+hu*(1.0-smoothstep(hu,hu+1.0,-e.y));}
+  return tl(uMouth,uAM,vec2(e.x,yo));
+}
+vec4 blush(vec4 col,vec2 q,vec4 C,float A){
+  if(uBlush<0.01)return col;
+  vec2 e=rot(q-C.xy,-A)/C.zw;float d=length(e);
+  if(d>=1.0)return col;
+  vec3 c=mix(col.rgb,uBCol*col.a,uBlush*0.55*smoothstep(1.0,0.15,d));
+  float h=step(0.8,fract((e.x+e.y*0.55)*2.4+0.5))*step(abs(e.y),0.4)*step(abs(e.x),0.72);
+  c=mix(c,uBCol*0.75*col.a,h*uBlush*0.85);
+  return vec4(c,col.a);
+}
+void main(){
+  vec2 q=vec2(vUV.x*uAsp,vUV.y);
+  vec4 col=tq(q);
+  col=eye(col,q,uEyeL,uAL);col=eye(col,q,uEyeR,uAR);
+  col=mouth(col,q);
+  col=blush(col,q,uCk0,uAL);col=blush(col,q,uCk1,uAR);
+  gl_FragColor=col;
+}`;
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o}
+const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
+const U={};['uAsp','uA0','uA1','uS0','uS1','uBo','uSw','uSg','uPu','uB0','uB1','uO0','uO1','uPv','uSc','uPan','uTex','uBlink','uOpen','uAL','uAR','uAM','uEyeL','uEyeR','uMouth','uSkin','uMCol','uTCol','uBlush','uCk0','uCk1','uBCol','uX[0]','uXp[0]'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+const N=128,uv=[],idx=[];
+for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)uv.push(i/N,j/N);
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx.push(a,b,c,b,d,c)}
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uv),gl.STATIC_DRAW);
+const aUV=gl.getAttribLocation(prog,'aUV');gl.enableVertexAttribArray(aUV);gl.vertexAttribPointer(aUV,2,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+
+// ---------- state ----------
+let tex=null,asp=1,imgData=null,IW=1,IH=1;
+const M={},SH={};
+let XP=[];// extra points {id,type,soft,x:Sp,y:Sp}
+const P={str:1,soft:1,breath:true,autoBlink:true,mic:false,skinAuto:true,skin:'#ffe6dc',mcol:'#6e1f2c',tcol:'#e07a86',bcol:'#ff5a78',ckY:2.2,
+  rhythm:false,bpm:128,pat:'mix',rStr:0.7,tere:false};
+function resetMarkers(){const c=asp/2;
+  for(const k in M)delete M[k];for(const k in SH)delete SH[k];XP=[];
+  Object.assign(M,{bl:[c-0.08,0.46],br:[c+0.08,0.46],el:[c-0.055,0.2],er:[c+0.055,0.2],mo:[c,0.27],pv:[c,1.0]});
+  Object.assign(SH,{bl:{rx:.09,ry:.09,a:0},br:{rx:.09,ry:.09,a:0},el:{rx:.045,ry:.035,a:0},er:{rx:.045,ry:.035,a:0},mo:{rx:.045,ry:.03,a:0}})}
+resetMarkers();
+
+// ---------- physics ----------
+class Sp{constructor(k,d){this.k=k;this.d=d;this.x=0;this.v=0;this.t=0}step(dt){this.v+=(-this.k*(this.x-this.t)-this.d*this.v)*dt;this.x+=this.v*dt}}
+const bounce=new Sp(140,9),sway=new Sp(45,5),swing=new Sp(55,3.5),pulse=new Sp(160,11);
+const B=[0,1].map(()=>({x:new Sp(170,5),y:new Sp(170,5),s:new Sp(220,9)}));
+let swingDir=1,swayDir=1,blinkT=9,nextBlink=2,openV=0,openT=0,syl=0,blushV=0,beatAcc=0,beatN=0,heartCD=0;
+const hold={key:false,touch:false,pad:false};
+function hitB(i,k=1){const s=P.str*k,b=B[i];b.y.v-=0.55*s*(0.85+Math.random()*0.3);b.x.v+=(Math.random()-0.5)*0.25*s;b.s.v+=1.2*s}
+function hitX(i,k=1){const p=XP[i];if(!p)return;const s=P.str*k;if(p.type){p.x.v+=0.5*s*p.dir;p.dir*=-1}else{p.y.v-=0.5*s;p.x.v+=(Math.random()-0.5)*0.2*s}}
+function setTog(name,v){P[name]=v;$('b_'+name).classList.toggle('on',v);const c=$('k_'+name);if(c)c.checked=v;if(name==='rhythm'){beatAcc=0.999}}
+function act(a,down,k=1){
+  if(a==='mouth'){hold.touch=down;return}
+  if(!down)return;const s=P.str*k;
+  switch(a){
+    case 'bL':hitB(0,k);break;case 'bR':hitB(1,k);break;case 'bB':hitB(0,k);hitB(1,k);break;
+    case 'bounce':bounce.v-=0.9*s;break;
+    case 'swayL':sway.v-=0.45*s;break;case 'swayR':sway.v+=0.45*s;break;
+    case 'swing':swing.v+=0.7*s*swingDir;swingDir*=-1;break;
+    case 'pulse':pulse.v+=1.3*s;break;
+    case 'blink':blinkT=0;break;
+    case 'xall':XP.forEach((_,i)=>hitX(i,k));break;
+    case 'all':hitB(0,k);hitB(1,k);bounce.v-=0.9*s;swing.v+=0.5*s*swingDir;swingDir*=-1;XP.forEach((_,i)=>hitX(i,k));break;
+    case 'tere':setTog('tere',!P.tere);if(P.tere)spawnHearts(3);break;
+    case 'sweat':spawnSweat();break;
+    case 'heart':spawnHearts(6);break;
+    case 'rhythm':setTog('rhythm',!P.rhythm);break;
+    case 'tap':tapTempo();break;
+    case 'hideui':document.body.classList.toggle('noui');resize();break;
+  }
+}
+// rhythm
+function onBeat(n){const k=P.rStr;
+  switch(P.pat){
+    case 'tate':act('bounce',true,k*0.7);break;
+    case 'yoko':sway.v+=0.4*P.str*k*swayDir;swayDir*=-1;break;
+    case 'swing':act('swing',true,k*0.8);break;
+    case 'chichi':hitB(0,k);hitB(1,k);break;
+    default:if(n%2===0)act('bounce',true,k*0.7);else{hitB(0,k*0.8);hitB(1,k*0.8)}
+      if(n%4===0)act('swing',true,k*0.6);XP.forEach((_,i)=>hitX(i,k*0.6));
+  }
+}
+let taps=[];
+function tapTempo(){const t=performance.now()/1000;taps=taps.filter(x=>t-x<2.5);taps.push(t);
+  if(taps.length>=2){const iv=[];for(let i=1;i<taps.length;i++)iv.push(taps[i]-taps[i-1]);const bpm=Math.round(60/(iv.reduce((a,b)=>a+b)/iv.length));
+    P.bpm=Math.min(220,Math.max(50,bpm));const r=$('r_bpm');if(r){r.value=P.bpm;$('bpmV').textContent=P.bpm}}
+  beatAcc=0;if(P.rhythm){beatN++;onBeat(beatN)}}
+let analyser=null,abuf=null;
+function physics(dt,now){
+  B.forEach(b=>{b.x.k=b.y.k=170/P.soft;b.x.d=b.y.d=5*Math.sqrt(1/P.soft)});
+  XP.forEach(p=>{const k=(p.type?70:150)/p.soft;p.x.k=p.y.k=k;p.x.d=p.y.d=(p.type?3:5)*Math.sqrt(1/p.soft)});
+  bounce.t=P.breath?0.006*Math.sin(now*2.2):0;
+  if(P.rhythm){beatAcc+=dt*P.bpm/60;while(beatAcc>=1){beatAcc-=1;beatN++;onBeat(beatN)}}
+  const sub=4,h=dt/sub,pv=M.pv,inert=0.7;
+  const inertia=(m,sx,sy,dB,dS,dG,dP,vk)=>{const hh=Math.max(pv[1]-m[1],0),hn=hh/Math.max(pv[1],0.05);
+    sy.v+=(hh*dB-(m[1]-pv[1]*0.5)*dP)*inert*vk;sx.v-=(hn*dS+hh*(0.3+0.7*hn)*dG+(m[0]-pv[0])*dP)*inert};
+  for(let k=0;k<sub;k++){
+    const v0=[bounce.v,sway.v,swing.v,pulse.v];
+    bounce.step(h);sway.step(h);swing.step(h);pulse.step(h);
+    const d=[bounce.v-v0[0],sway.v-v0[1],swing.v-v0[2],pulse.v-v0[3]];
+    B.forEach((b,i)=>{inertia(i?M.br:M.bl,b.x,b.y,...d,1);b.x.step(h);b.y.step(h);b.s.step(h)});
+    XP.forEach(p=>{inertia(M[p.id],p.x,p.y,...d,p.type?0.3:1);p.x.step(h);p.y.step(h)});
+  }
+  blinkT+=dt;if(P.autoBlink){nextBlink-=dt;if(nextBlink<=0){blinkT=0;nextBlink=2+Math.random()*4}}
+  const talking=hold.key||hold.touch||hold.pad;
+  if(P.mic&&analyser){analyser.getFloatTimeDomainData(abuf);let r=0;for(const v of abuf)r+=v*v;r=Math.sqrt(r/abuf.length);openT=Math.min(1,Math.max(0,(r-0.015)*10))}
+  else if(talking){syl-=dt;if(syl<=0){syl=0.08+Math.random()*0.08;openT=Math.random()<0.2?0.1:0.35+Math.random()*0.65}}
+  else openT=0;
+  openV+=(openT-openV)*Math.min(1,dt*25);
+  blushV+=((P.tere?1:0)-blushV)*Math.min(1,dt*4);
+  if(P.tere){heartCD-=dt;if(heartCD<=0){heartCD=1+Math.random()*1.2;spawnHearts(1)}}
+  stepFx(dt);
+}
+function blinkVal(){const t=blinkT;if(t<0.06)return t/0.06;if(t<0.09)return 1;if(t<0.17)return 1-(t-0.09)/0.08;return 0}
+
+// ---------- body deform (JS mirror of shader, for effects) ----------
+function deform(q){let [x,y]=q;const pv=M.pv,hn=Math.max(pv[1]-y,0)/Math.max(pv[1],0.05),b=bounce.x;
+  y=pv[1]-(pv[1]-y)*(1+b);x=pv[0]+(x-pv[0])*(1-b*0.5);x+=sway.x*hn;
+  const a=swing.x*(0.3+0.7*hn),rx=x-pv[0],ry=y-pv[1];x=pv[0]+Math.cos(a)*rx-Math.sin(a)*ry;y=pv[1]+Math.sin(a)*rx+Math.cos(a)*ry;
+  const cx=pv[0],cy=pv[1]*0.5;return[cx+(x-cx)*(1+pulse.x),cy+(y-cy)*(1+pulse.x)]}
+const rotv=(v,a)=>[Math.cos(a)*v[0]-Math.sin(a)*v[1],Math.sin(a)*v[0]+Math.cos(a)*v[1]];
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
+function cheek(k,side){const e=M[k],s=SH[k];return[...add(e,rotv([side*s.rx*0.15,s.ry*P.ckY],s.a)),s.rx*1.05,s.ry*0.6]}
+
+// ---------- effects (sweat / hearts) ----------
+let FX=[];
+function headTop(){const l=M.el,r=M.er,d=Math.hypot(r[0]-l[0],r[1]-l[1])||0.1;return{c:[(l[0]+r[0])/2,(l[1]+r[1])/2],d}}
+function spawnSweat(){const h=headTop();const side=Math.random()<0.7?1:-1;
+  FX.push({t:'s',age:0,life:1.6,q:[h.c[0]+side*h.d*(1.0+Math.random()*0.3),h.c[1]-h.d*(0.4+Math.random()*0.4)],sz:h.d*0.22})}
+function spawnHearts(n){const h=headTop();for(let i=0;i<n;i++)FX.push({t:'h',age:-i*0.12,life:1.6,q:[h.c[0]+(Math.random()-0.5)*h.d*2.4,h.c[1]-h.d*(0.6+Math.random()*0.5)],sz:h.d*(0.15+Math.random()*0.12),ph:Math.random()*6})}
+function stepFx(dt){FX.forEach(f=>f.age+=dt);FX=FX.filter(f=>f.age<f.life)}
+function drawFx(){for(const f of FX){if(f.age<0)continue;const u=f.age/f.life;
+  if(f.t==='s'){const q=deform([f.q[0],f.q[1]+u*u*f.sz*3]);const [x,y]=toS(q),r=f.sz*S;
+    octx.globalAlpha=Math.min(1,(1-u)*3)*Math.min(1,u*8);
+    octx.beginPath();octx.moveTo(x,y-r*1.6);octx.bezierCurveTo(x+r*0.2,y-r*0.9,x+r,y-r*0.2,x+r,y+r*0.3);octx.arc(x,y+r*0.3,r,0,Math.PI);octx.bezierCurveTo(x-r,y-r*0.2,x-r*0.2,y-r*0.9,x,y-r*1.6);
+    octx.fillStyle='#8fd3ff';octx.fill();octx.lineWidth=Math.max(1,r*0.15);octx.strokeStyle='#3c8fd0';octx.stroke();
+    octx.beginPath();octx.ellipse(x-r*0.35,y+r*0.1,r*0.18,r*0.35,0.3,0,7);octx.fillStyle='#fff';octx.fill()}
+  else{const q=deform(f.q);const [x0,y0]=toS(q),r=f.sz*S*(0.6+0.4*Math.min(1,u*5));const x=x0+Math.sin(f.ph+u*8)*r*0.6,y=y0-u*S*f.sz*6;
+    octx.globalAlpha=Math.min(1,(1-u)*2.5);octx.beginPath();octx.moveTo(x,y+r*0.9);
+    octx.bezierCurveTo(x-r*1.5,y-r*0.1,x-r*0.6,y-r*1.2,x,y-r*0.4);octx.bezierCurveTo(x+r*0.6,y-r*1.2,x+r*1.5,y-r*0.1,x,y+r*0.9);
+    octx.fillStyle='#ff5c8a';octx.fill();octx.lineWidth=Math.max(1,r*0.12);octx.strokeStyle='#fff';octx.stroke()}
+  octx.globalAlpha=1}}
+
+// ---------- view ----------
+let CW=1,CH=1,S=1;const V={z:1,x:0,y:0};
+function updS(){S=0.85*Math.min(CW/asp,CH)*V.z}
+function resize(){const r=stage.getBoundingClientRect(),d=devicePixelRatio||1;CW=r.width;CH=r.height;
+  for(const c of[cv,ov]){c.width=Math.round(CW*d);c.height=Math.round(CH*d)}octx.setTransform(d,0,0,d,0,0);updS()}
+addEventListener('resize',resize);
+const toS=q=>[CW/2+V.x+(q[0]-asp/2)*S,CH/2+V.y+(q[1]-0.5)*S],toQ=(x,y)=>[(x-CW/2-V.x)/S+asp/2,(y-CH/2-V.y)/S+0.5];
+function zoomAt(z,mx,my,anchor){const q=anchor||toQ(mx,my);V.z=Math.min(8,Math.max(0.3,z));updS();V.x=mx-CW/2-(q[0]-asp/2)*S;V.y=my-CH/2-(q[1]-0.5)*S}
+$('viewBtn').onclick=()=>{V.z=1;V.x=V.y=0;updS()};
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
+const xu=new Float32Array(XN*4),xp=new Float32Array(XN*4);
+function draw(){
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  if(!tex)return;
+  const sb=k=>[M[k][0],M[k][1],SH[k].rx,SH[k].ry];
+  gl.uniform1f(U.uAsp,asp);
+  gl.uniform4fv(U.uB0,sb('bl'));gl.uniform4fv(U.uB1,sb('br'));gl.uniform1f(U.uA0,SH.bl.a);gl.uniform1f(U.uA1,SH.br.a);
+  gl.uniform2f(U.uO0,B[0].x.x,B[0].y.x);gl.uniform2f(U.uO1,B[1].x.x,B[1].y.x);
+  gl.uniform1f(U.uS0,B[0].s.x);gl.uniform1f(U.uS1,B[1].s.x);
+  xu.fill(0);xp.fill(0);
+  for(let i=0;i<XN;i++){const p=XP[i];if(p){xu.set(sb(p.id),i*4);xp.set([p.x.x,p.y.x,SH[p.id].a,p.type],i*4)}else xu.set([-9,-9,1,1],i*4)}
+  gl.uniform4fv(U['uX[0]'],xu);gl.uniform4fv(U['uXp[0]'],xp);
+  gl.uniform2fv(U.uPv,M.pv);gl.uniform1f(U.uBo,bounce.x);gl.uniform1f(U.uSw,sway.x);gl.uniform1f(U.uSg,swing.x);gl.uniform1f(U.uPu,pulse.x);
+  gl.uniform2f(U.uSc,S*2/CW,S*2/CH);gl.uniform2f(U.uPan,V.x*2/CW,-V.y*2/CH);
+  gl.uniform1f(U.uBlink,blinkVal());gl.uniform1f(U.uOpen,openV);
+  gl.uniform4fv(U.uEyeL,sb('el'));gl.uniform4fv(U.uEyeR,sb('er'));gl.uniform4fv(U.uMouth,sb('mo'));
+  gl.uniform1f(U.uAL,SH.el.a);gl.uniform1f(U.uAR,SH.er.a);gl.uniform1f(U.uAM,SH.mo.a);
+  gl.uniform1f(U.uBlush,blushV);gl.uniform4fv(U.uCk0,cheek('el',-1));gl.uniform4fv(U.uCk1,cheek('er',1));
+  gl.uniform3fv(U.uSkin,hex(P.skin));gl.uniform3fv(U.uMCol,hex(P.mcol));gl.uniform3fv(U.uTCol,hex(P.tcol));gl.uniform3fv(U.uBCol,hex(P.bcol));
+  gl.uniform1i(U.uTex,0);
+  gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_SHORT,0);
+}
+const MK={bl:['左乳','#ff6b9a'],br:['右乳','#ff6b9a'],el:['左目','#6bd0ff'],er:['右目','#6bd0ff'],mo:['口','#ffd36b'],pv:['足元','#9dff6b']};
+const PAIR={bl:'br',br:'bl',el:'er',er:'el'};
+const markLabel=k=>MK[k]?MK[k]:['P'+(XP.findIndex(p=>p.id===k)+1),'#c58bff'];
+const marks=()=>[...Object.keys(MK),...XP.map(p=>p.id)];
+function drawOv(){
+  octx.clearRect(0,0,CW,CH);if(!tex)return;
+  drawFx();
+  if(!editing)return;
+  for(const k of marks()){const [x,y]=toS(M[k]);const [lab,col]=markLabel(k);const on=k===sel;
+    octx.strokeStyle=col;octx.fillStyle=col;octx.lineWidth=on?3:1.5;octx.setLineDash(on?[]:[5,4]);octx.beginPath();
+    if(SH[k]){const s=SH[k];octx.ellipse(x,y,s.rx*S,s.ry*S,s.a,0,7);octx.stroke();
+      octx.setLineDash([]);octx.beginPath();octx.moveTo(x,y);octx.lineTo(x+Math.sin(s.a)*s.ry*S,y-Math.cos(s.a)*s.ry*S);octx.stroke()}
+    else{octx.setLineDash([]);octx.moveTo(x-14,y);octx.lineTo(x+14,y);octx.moveTo(x,y-14);octx.lineTo(x,y+14);octx.stroke()}
+    octx.setLineDash([]);octx.beginPath();octx.arc(x,y,on?6:4,0,7);octx.fill();
+    octx.font='bold 12px sans-serif';octx.lineWidth=3;octx.strokeStyle='#000';octx.strokeText(lab,x+7,y-7);octx.fillText(lab,x+7,y-7)}
+}
+
+// ---------- edit / selection ----------
+let editing=false,sel=null,xid=0;
+function setEdit(v){editing=v;document.body.classList.toggle('editing',v);$('editBtn').classList.toggle('on',v);$('ehint').style.display=v?'block':'none';showSel()}
+$('editBtn').onclick=()=>setEdit(!editing);
+const curX=()=>XP.find(p=>p.id===sel);
+function showSel(){const bar=$('selbar');if(!editing||!sel||!SH[sel]){bar.style.display='none';return}
+  bar.style.display='block';const s=SH[sel],x=curX();$('selName').textContent=markLabel(sel)[0];
+  $('s_rx').value=s.rx;$('s_ry').value=s.ry;$('s_a').value=Math.round(s.a*180/Math.PI);$('angV').textContent=Math.round(s.a*180/Math.PI)+'°';
+  $('lbRy').firstChild.textContent=sel==='mo'?'開き':'高さ';$('mirrorBtn').style.display=PAIR[sel]?'':'none';
+  $('delBtn').style.display=x?'':'none';$('xrow').style.display=x?'block':'none';
+  if(x){$('s_type').value=x.type;$('s_soft').value=x.soft}}
+$('s_rx').oninput=e=>{SH[sel].rx=+e.target.value;if(sel[0]==='e')autoSkin()};
+$('s_ry').oninput=e=>{SH[sel].ry=+e.target.value;if(sel[0]==='e')autoSkin()};
+$('s_a').oninput=e=>{SH[sel].a=e.target.value*Math.PI/180;$('angV').textContent=e.target.value+'°'};
+$('s_type').onchange=e=>{const x=curX();if(x){x.type=+e.target.value;x.x.x=x.x.v=x.y.x=x.y.v=0}};
+$('s_soft').oninput=e=>{const x=curX();if(x)x.soft=+e.target.value};
+$('mirrorBtn').onclick=()=>{const s=SH[sel];SH[PAIR[sel]]={rx:s.rx,ry:s.ry,a:-s.a}};
+$('delBtn').onclick=()=>{XP=XP.filter(p=>p.id!==sel);delete M[sel];delete SH[sel];sel=null;showSel()};
+$('addBtn').onclick=()=>{if(!tex)return;if(XP.length>=XN){$('addBtn').textContent='最大'+XN+'個';setTimeout(()=>$('addBtn').textContent='＋揺れポイント',1200);return}
+  const id='x'+(xid++);M[id]=toQ(CW/2,CH/2);SH[id]={rx:.08,ry:.12,a:0};
+  XP.push({id,type:1,soft:1,dir:1,x:new Sp(70,3),y:new Sp(70,3)});sel=id;showSel()};
+
+// ---------- pointer: marker drag / pan / pinch ----------
+const ptrs=new Map();let mode=null,g0=null;
+const loc=e=>{const r=stage.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+stage.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#panel,#selbar,#uiBack'))return;
+  stage.setPointerCapture(e.pointerId);const p=loc(e);ptrs.set(e.pointerId,p);
+  if(ptrs.size===1){
+    let best=null,bd=40;
+    if(editing&&tex)for(const k of marks()){const [sx,sy]=toS(M[k]);const d=Math.hypot(sx-p[0],sy-p[1]);if(d<bd){bd=d;best=k}}
+    if(best){mode='drag';sel=best;const q=toQ(...p);g0={k:best,off:[M[best][0]-q[0],M[best][1]-q[1]]};showSel()}
+    else{mode='pan';g0={p,v:[V.x,V.y]}}
+  }else if(ptrs.size===2){const [a,b]=[...ptrs.values()];const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    mode='pinch';g0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:V.z,anchor:toQ(...mid)}}
+});
+stage.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=loc(e);ptrs.set(e.pointerId,p);
+  if(mode==='drag'){const q=toQ(...p);M[g0.k]=[q[0]+g0.off[0],q[1]+g0.off[1]];if(P.skinAuto&&g0.k[0]==='e')autoSkin()}
+  else if(mode==='pan'){V.x=g0.v[0]+p[0]-g0.p[0];V.y=g0.v[1]+p[1]-g0.p[1]}
+  else if(mode==='pinch'&&ptrs.size>=2){const [a,b]=[...ptrs.values()];zoomAt(g0.z*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(g0.d,1),(a[0]+b[0])/2,(a[1]+b[1])/2,g0.anchor)}
+});
+const pend=e=>{ptrs.delete(e.pointerId);if(ptrs.size===0)mode=null;else if(mode==='pinch'){const p=[...ptrs.values()][0];mode='pan';g0={p,v:[V.x,V.y]}}};
+stage.addEventListener('pointerup',pend);stage.addEventListener('pointercancel',pend);
+stage.addEventListener('wheel',e=>{if(e.target.closest('#panel,#selbar'))return;e.preventDefault();const p=loc(e);zoomAt(V.z*Math.exp(-e.deltaY*0.0015),p[0],p[1])},{passive:false});
+
+// ---------- image ----------
+function loadFile(f){if(!f||!f.type.startsWith('image/'))return;const im=new Image();im.onload=()=>{
+  const sc=Math.min(1,2048/Math.max(im.width,im.height));IW=Math.round(im.width*sc);IH=Math.round(im.height*sc);
+  const c=document.createElement('canvas');c.width=IW;c.height=IH;const x=c.getContext('2d');x.drawImage(im,0,0,IW,IH);imgData=x.getImageData(0,0,IW,IH).data;
+  asp=IW/IH;if(!tex)tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  srcCanvas=c;resetMarkers();autoPivot();V.z=1;V.x=V.y=0;resize();autoSkin();$('hint').style.display='none';URL.revokeObjectURL(im.src);sel=null;setEdit(true);
+  if(G.key&&G.auto)autoDetect();else if(!G.key)toast('位置合わせしてね（APIキーを設定すると自動配置できます）',2500)};
+  im.src=URL.createObjectURL(f)}
+$('file').onchange=e=>loadFile(e.target.files[0]);
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])});
+addEventListener('paste',e=>{for(const it of e.clipboardData.items)if(it.type.startsWith('image/')){loadFile(it.getAsFile());break}});
+function autoSkin(){if(!imgData||!P.skinAuto)return;let r=0,g=0,b=0,n=0;
+  for(const k of['el','er']){const s=SH[k],m=M[k],dx0=-Math.sin(s.a)*s.ry*1.8,dy0=Math.cos(s.a)*s.ry*1.8;
+    const cx=Math.round((m[0]+dx0)/asp*IW),cy=Math.round((m[1]+dy0)*IH);
+    for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=IW||y>=IH)continue;const i=(y*IW+x)*4;if(imgData[i+3]<200)continue;r+=imgData[i];g+=imgData[i+1];b+=imgData[i+2];n++}}
+  if(!n)return;const h=v=>Math.round(v/n).toString(16).padStart(2,'0');P.skin='#'+h(r)+h(g)+h(b);const el=$('c_skin');if(el)el.value=P.skin}
+
+// ---------- auto placement ----------
+let srcCanvas=null,toastT=0;
+function toast(msg,ms){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toastT);if(ms)toastT=setTimeout(()=>t.style.display='none',ms)}
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const G={key:ls.get('yusa_gkey')||'',model:ls.get('yusa_gmodel')||'gemini-2.5-flash',auto:ls.get('yusa_gauto')!=='0'};
+// 足元：透過があれば不透明部分の最下端
+function autoPivot(){if(!imgData)return;let maxY=-1,hasT=false;
+  for(let y=IH-1;y>=0&&maxY<0;y--)for(let x=0;x<IW;x+=2){const a=imgData[(y*IW+x)*4+3];if(a<128)hasT=true;else{maxY=y;break}}
+  if(maxY<0)return;if(!hasT&&maxY===IH-1){let any=false;for(let i=3;i<imgData.length;i+=64)if(imgData[i]<128){any=true;break}if(!any)return}
+  const band=Math.max(2,Math.round(IH*0.04));let sx=0,n=0;
+  for(let y=Math.max(0,maxY-band);y<=maxY;y++)for(let x=0;x<IW;x++)if(imgData[(y*IW+x)*4+3]>=128){sx+=x;n++}
+  if(n)M.pv=[sx/n/IW*asp,(maxY+1)/IH]}
+async function autoDetect(){
+  if(!srcCanvas)return;if(!G.key){toast('設定でGemini APIキーを入れてね',2500);return}
+  toast('自動配置中…');$('autoBtn').disabled=true;
+  try{
+    const sc=Math.min(1,1024/Math.max(IW,IH)),c=document.createElement('canvas');c.width=Math.round(IW*sc);c.height=Math.round(IH*sc);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(srcCanvas,0,0,c.width,c.height);
+    const b64=c.toDataURL('image/jpeg',0.9).split(',')[1];
+    const prompt=`This is an illustration of a character. Locate these parts and return JSON only.
+Coordinates are normalized to 0-1000, box_2d is [ymin, xmin, ymax, xmax], points are [y, x].
+"left" and "right" mean the viewer's left/right side of the image.
+{
+ "left_eye":  {"box_2d":[...], "ends":[[y,x],[y,x]]},
+ "right_eye": {"box_2d":[...], "ends":[[y,x],[y,x]]},
+ "mouth":     {"box_2d":[...], "ends":[[y,x],[y,x]]},
+ "left_breast":  {"box_2d":[...]},
+ "right_breast": {"box_2d":[...]}
+}
+Eye boxes must tightly include the eyelashes. "ends" are the two horizontal ends (corners) of the eye / mouth.
+Breast boxes cover each breast including clothing. Use null for any part that is not visible.`;
+    const body={contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:b64}},{text:prompt}]}],
+      generationConfig:{responseMimeType:'application/json',temperature:0},
+      safetySettings:['HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_DANGEROUS_CONTENT'].map(category=>({category,threshold:'BLOCK_NONE'}))};
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(G.model)}:generateContent`,
+      {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':G.key},body:JSON.stringify(body)});
+    const j=await res.json();
+    if(!res.ok)throw new Error(j.error?.message||('HTTP '+res.status));
+    const txt=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+    if(!txt)throw new Error('応答なし（'+(j.promptFeedback?.blockReason||j.candidates?.[0]?.finishReason||'不明')+'）');
+    const r=JSON.parse(txt.replace(/^```(json)?|```$/g,'').trim());
+    const got=applyDetect(r);
+    autoSkin();showSel();
+    toast(got.length?`自動配置：${got.join('・')}（ずれは手で直してね）`:'検出できませんでした。手動で合わせてね',3500);
+  }catch(e){toast('自動配置に失敗：'+e.message,4000)}
+  $('autoBtn').disabled=false}
+function applyDetect(r){const got=[];
+  const box=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)?{x0:b[1]/1000*asp,y0:b[0]/1000,x1:b[3]/1000*asp,y1:b[2]/1000}:null;
+  const pt=p=>[p[1]/1000*asp,p[0]/1000];
+  const oval=(k,o,kind)=>{if(!o)return false;const b=box(o.box_2d);if(!b)return false;
+    let cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,w=(b.x1-b.x0)/2,h=(b.y1-b.y0)/2,a=0,rx=w,ry=h;
+    if(kind!=='breast'&&Array.isArray(o.ends)&&o.ends.length===2&&o.ends.every(p=>Array.isArray(p)&&p.length===2)){
+      let [p,q]=o.ends.map(pt);if(p[0]>q[0])[p,q]=[q,p];
+      a=Math.atan2(q[1]-p[1],q[0]-p[0]);rx=Math.max(w*0.6,Math.hypot(q[0]-p[0],q[1]-p[1])/2);
+      const sa=Math.abs(Math.sin(a)),ca=Math.max(Math.abs(Math.cos(a)),0.3);ry=Math.max(rx*0.3,(h-sa*rx)/ca);
+      cx=(p[0]+q[0]+cx*2)/4;cy=(p[1]+q[1]+cy*2)/4}
+    if(kind==='eye'){rx*=1.12;ry*=1.12}
+    if(kind==='mouth'){rx*=1.1;ry=Math.max(ry,rx*0.6)}
+    if(kind==='breast'){rx*=1.1;ry*=1.1}
+    M[k]=[cx,cy];SH[k]={rx,ry,a};return true};
+  if(oval('el',r.left_eye,'eye'))got.push('左目');if(oval('er',r.right_eye,'eye'))got.push('右目');
+  if(oval('mo',r.mouth,'mouth'))got.push('口');
+  if(oval('bl',r.left_breast,'breast'))got.push('左乳');if(oval('br',r.right_breast,'breast'))got.push('右乳');
+  return got}
+$('autoBtn').onclick=autoDetect;
+
+// ---------- panel ----------
+const panel=$('panel');
+const rng=(k,l,a,b,s,extra='')=>`<label>${l}${extra}<input type="range" id="r_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`;
+panel.innerHTML=`<h4>調整</h4>${rng('str','揺れの強さ',0.3,2.5,0.05)}${rng('soft','胸のやわらかさ',0.4,2.5,0.05)}
+<label>肌色(目パチ用)<span><input type="color" id="c_skin" value="${P.skin}"> <button class="btn" id="skinAuto" style="padding:2px 6px">自動</button></span></label>
+<label>口の中の色<input type="color" id="c_mcol" value="${P.mcol}"></label><label>舌の色<input type="color" id="c_tcol" value="${P.tcol}"></label>
+<h4>照れ</h4><label>頬の色<input type="color" id="c_bcol" value="${P.bcol}"></label>${rng('ckY','頬の位置(目からの距離)',1,4,0.05)}
+<h4>リズム</h4><label>リズムON<input type="checkbox" id="k_rhythm"></label>
+${rng('bpm','BPM ',50,220,1,'<span id="bpmV">'+P.bpm+'</span>')}
+<label>ノリ方<select id="s_pat"><option value="mix">ミックス</option><option value="tate">縦ノリ</option><option value="yoko">横ノリ</option><option value="swing">スウィング</option><option value="chichi">乳ノリ</option></select></label>
+${rng('rStr','ノリの強さ',0.2,1.5,0.05)}
+<label>曲に合わせてタップ<button class="btn" id="tapBtn">TAP</button></label>
+<h4>自動配置（Gemini API）</h4>
+<label>APIキー<input type="password" id="g_key" placeholder="未設定なら手動"></label>
+<label>モデル<input type="text" id="g_model" value="gemini-2.5-flash"></label>
+<label>読み込み時に自動実行<input type="checkbox" id="g_auto" checked></label>
+<h4>オプション</h4>
+<label>呼吸<input type="checkbox" id="k_breath" checked></label><label>自動まばたき<input type="checkbox" id="k_autoBlink" checked></label><label>マイクで口パク<input type="checkbox" id="k_mic"></label>
+<h4>操作</h4><pre>【キーボード】
+Z 左乳 / X 両乳 / C 右乳
+W・↑ 縦揺れ   A・← / D・→ 横揺れ
+S・↓ スウィング   E 拡縮
+Q 目パチ   Space(長押し) 口パチ
+1〜4 揺れポイント個別 / V 全ポイント
+T 照れ(ON/OFF)  G 汗  F ハート
+R リズム(ON/OFF)  B タップテンポ
+H UI隠す   0 表示リセット
+【コントローラー】
+A 両乳 / LB 左乳 / RB 右乳
+B・十字↑ 縦揺れ  十字←→ 横揺れ
+十字↓ 全ポイント  X スウィング  Y 拡縮
+LT 目パチ  RT(長押し) 口パチ
+SELECT 照れ  START リズム
+L3 汗  R3 ハート  左スティック 傾ける
+【表示】ドラッグで移動・ピンチ/ホイールで拡縮</pre>`;
+['str','soft','ckY','rStr'].forEach(k=>$('r_'+k).oninput=e=>P[k]=+e.target.value);
+$('r_bpm').oninput=e=>{P.bpm=+e.target.value;$('bpmV').textContent=P.bpm};
+$('s_pat').onchange=e=>P.pat=e.target.value;$('tapBtn').onclick=tapTempo;
+$('k_rhythm').onchange=e=>setTog('rhythm',e.target.checked);
+$('c_skin').oninput=e=>{P.skin=e.target.value;P.skinAuto=false};$('skinAuto').onclick=()=>{P.skinAuto=true;autoSkin()};
+$('c_mcol').oninput=e=>P.mcol=e.target.value;$('c_tcol').oninput=e=>P.tcol=e.target.value;$('c_bcol').oninput=e=>P.bcol=e.target.value;
+$('k_breath').onchange=e=>P.breath=e.target.checked;$('k_autoBlink').onchange=e=>P.autoBlink=e.target.checked;
+$('k_mic').onchange=async e=>{P.mic=e.target.checked;if(P.mic&&!analyser){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});const ac=new AudioContext();analyser=ac.createAnalyser();analyser.fftSize=1024;abuf=new Float32Array(1024);ac.createMediaStreamSource(st).connect(analyser)}catch(err){e.target.checked=P.mic=false;e.target.parentNode.firstChild.textContent='マイク使用不可 '}}};
+$('g_key').value=G.key;$('g_model').value=G.model;$('g_auto').checked=G.auto;
+$('g_key').onchange=e=>{G.key=e.target.value.trim();ls.set('yusa_gkey',G.key)};
+$('g_model').onchange=e=>{G.model=e.target.value.trim()||'gemini-2.5-flash';ls.set('yusa_gmodel',G.model)};
+$('g_auto').onchange=e=>{G.auto=e.target.checked;ls.set('yusa_gauto',G.auto?'1':'0')};
+$('setBtn').onclick=()=>{panel.classList.toggle('show');$('setBtn').classList.toggle('on')};
+$('hideBtn').onclick=$('uiBack').onclick=()=>act('hideui',true);
+$('bg').onchange=e=>{const v=e.target.value;stage.className=v==='checker'?'checker':'';stage.style.background=v==='checker'?'':v};
+
+// ---------- input ----------
+document.querySelectorAll('#ctrl button').forEach(b=>{const a=b.dataset.a;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);act(a,true)});
+  const up=()=>act(a,false);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)});
+const KM={KeyZ:'bL',KeyX:'bB',KeyC:'bR',KeyW:'bounce',ArrowUp:'bounce',KeyA:'swayL',ArrowLeft:'swayL',KeyD:'swayR',ArrowRight:'swayR',KeyS:'swing',ArrowDown:'swing',KeyE:'pulse',KeyQ:'blink',KeyH:'hideui',
+  KeyV:'xall',KeyT:'tere',KeyG:'sweat',KeyF:'heart',KeyR:'rhythm',KeyB:'tap'};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.code==='Space'){e.preventDefault();hold.key=true;return}
+  if(e.code==='Digit0'){$('viewBtn').click();return}
+  const dn=/^Digit([1-4])$/.exec(e.code);if(dn){if(!e.repeat)hitX(+dn[1]-1);return}
+  const a=KM[e.code];if(a){e.preventDefault();if(!e.repeat)act(a,true)}});
+addEventListener('keyup',e=>{if(e.code==='Space')hold.key=false});
+const PM={0:'bB',4:'bL',5:'bR',1:'bounce',12:'bounce',2:'swing',3:'pulse',14:'swayL',15:'swayR',6:'blink',13:'xall',8:'tere',9:'rhythm',10:'sweat',11:'heart'};
+let prevB=[];
+function pollPad(){let ps=[];try{ps=navigator.getGamepads?navigator.getGamepads():[]}catch(e){}let gp=null;for(const p of ps)if(p){gp=p;break}
+  $('padst').textContent=gp?'🎮 接続中':'🎮 未接続';if(!gp){sway.t=0;hold.pad=false;return}
+  gp.buttons.forEach((b,i)=>{const p=b.pressed||b.value>0.5;if(p&&!prevB[i]&&PM[i])act(PM[i],true);prevB[i]=p});
+  hold.pad=!!(gp.buttons[7]&&(gp.buttons[7].pressed||gp.buttons[7].value>0.3));
+  const ax=gp.axes[0]||0;sway.t=Math.abs(ax)>0.15?ax*0.07:0}
+
+// ---------- loop ----------
+let last=performance.now();
+function loop(t){const dt=Math.min((t-last)/1000,1/20);last=t;pollPad();physics(dt,t/1000);draw();drawOv();requestAnimationFrame(loop)}
+resize();requestAnimationFrame(loop);
+window.__y={M,SH,P,V,hold,B,setEdit,act,get XP(){return XP}};
+}
+</script>
+</body></html>
