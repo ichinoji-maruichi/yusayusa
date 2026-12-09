@@ -2,6 +2,15 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ゆさゆさくん（仮）</title>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NGT91CXKBG"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-NGT91CXKBG');
+</script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#1b1b22;color:#eee;font:14px system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -11,7 +20,7 @@ body{display:flex;flex-direction:column}
 .btn.on{background:#d9577f;border-color:#d9577f}
 select{background:#3a3a48;color:#eee;border:1px solid #555;border-radius:6px;padding:5px}
 #padst{font-size:12px;opacity:.6;margin-left:auto}
-#addBtn,#autoBtn{display:none}body.editing #addBtn,body.editing #autoBtn{display:inline-block}
+#addBtn,#autoBtn,#d3TopBtn{display:none}body.editing #addBtn,body.editing #autoBtn,body.editing #d3TopBtn{display:inline-block}
 #toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:8px;font-size:13px;z-index:7;display:none;max-width:90%;text-align:center}
 #panel input[type=text],#panel input[type=password]{width:150px;background:#1b1b22;color:#eee;border:1px solid #555;border-radius:4px;padding:4px}
 #stage{position:relative;flex:1;min-height:0;touch-action:none;overflow:hidden}
@@ -27,34 +36,75 @@ select{background:#3a3a48;color:#eee;border:1px solid #555;border-radius:6px;pad
 #panel h4{margin:10px 0 4px;font-size:12px;color:#d9577f}
 #panel pre{font-size:11px;white-space:pre-wrap;margin:0;opacity:.85;line-height:1.5}
 #selbar{position:absolute;left:6px;right:6px;bottom:6px;background:#262630ee;border:1px solid #444;border-radius:8px;padding:6px 10px;display:none;z-index:4}
-#selbar .row{display:flex;align-items:center;gap:8px;font-size:13px}
+#selbar .row{display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap}
+#selbar .row .btn{padding:3px 8px;font-size:12px}
+#selbar label{margin:2px 0}
 #selbar b{color:#d9577f}
 #selbar input[type=range]{flex:1}
-#xrow{display:none}
+#selbar.fold #selBody{display:none}
+#xrow,#morow{display:none}
+/* 広い画面：印のバーは左下の小さい箱に（設定パネルが開いていればその左まで） */
+@media (min-width:700px){
+  #selbar{right:auto;width:min(440px,calc(100% - 12px))}
+  body.panel #selbar{width:min(440px,calc(100% - min(300px,92vw) - 24px))}
+  body.panel #mbar{right:calc(min(300px,92vw) + 12px)}}
+/* 操作ボタン：スマホは4列、広い画面は8列/16列で段数を減らす */
 #ctrl{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px;background:#262630}
 #ctrl button{background:#3a3a48;color:#eee;border:1px solid #555;border-radius:8px;padding:10px 2px;font-size:13px;touch-action:none}
+@media (min-width:700px){#ctrl{grid-template-columns:repeat(8,1fr)}#ctrl button{padding:8px 2px}}
+@media (min-width:1500px){#ctrl{grid-template-columns:repeat(16,1fr)}#ctrl button{font-size:12px;white-space:nowrap;overflow:hidden}}
+/* スマホ幅で位置合わせ中は操作ボタンを隠して画面を空ける */
+@media (max-width:699px){body.editing #ctrl{display:none}}
 #ctrl button:active,#ctrl button.on{background:#d9577f}
+#mbar{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:8px;display:none;align-items:center;gap:6px;background:#262630ee;border:1px solid #444;border-radius:8px;padding:4px 8px;z-index:3;font-size:12px;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center;white-space:nowrap}
+#mbar.show{display:flex}
+#mbar .btn{padding:3px 8px}
+#mbar label{display:flex;align-items:center;gap:2px}
+#mName{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+#mSeek{width:110px;min-width:50px;flex:1}
+body.noui #mbar,body.editing #mbar{display:none}
 #uiBack{position:absolute;right:6px;bottom:6px;opacity:.35;display:none;z-index:6}
 body.noui #top,body.noui #ctrl{display:none}body.noui #uiBack{display:block}
+/* 使い方 */
+#help{position:fixed;inset:0;background:#000b;display:none;z-index:20;align-items:center;justify-content:center;padding:12px}
+#help.show{display:flex}
+#helpBox{background:#262630;border:1px solid #555;border-radius:10px;width:min(700px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+#helpHead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #444}
+#helpHead b{color:#d9577f;font-size:15px}
+#helpToc{display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px;border-bottom:1px solid #444}
+#helpToc .btn{padding:3px 8px;font-size:12px}
+#helpBody{overflow:auto;padding:2px 18px 18px;font-size:13px;line-height:1.75}
+#helpBody h3{color:#d9577f;font-size:14px;margin:16px 0 4px;padding-top:4px;border-top:1px dashed #444}
+#helpBody h3:first-child{border-top:none}
+#helpBody ul,#helpBody ol{margin:2px 0;padding-left:1.4em}
+#helpBody pre{font-size:12px;white-space:pre-wrap;background:#1b1b22;padding:8px 10px;border-radius:6px;line-height:1.6;margin:4px 0}
+#helpBody kbd{background:#3a3a48;border:1px solid #555;border-radius:4px;padding:0 4px;font-size:12px;font-family:inherit}
+#helpBody .note{opacity:.75;font-size:12px}
 </style></head>
 <body>
 <div id="top">
   <label class="btn">画像を選ぶ<input type="file" id="file" accept="image/*" hidden></label>
+  <label class="btn">♪曲<input type="file" id="mfile" accept="audio/*" hidden></label>
+  <button id="saveBtn" class="btn">保存</button>
+  <label class="btn">読込<input type="file" id="jfile" accept=".json,application/json" hidden></label>
   <button id="editBtn" class="btn">位置合わせ</button>
   <button id="autoBtn" class="btn">自動配置</button>
   <button id="addBtn" class="btn">＋揺れポイント</button>
+  <button id="d3TopBtn" class="btn" title="AIで奥行きを推定して立体にする（初回は約25MBダウンロード）">AI立体化</button>
   <button id="viewBtn" class="btn">表示リセット</button>
   <select id="bg"><option value="checker">背景:市松</option><option value="#00ff00">背景:緑</option><option value="#ffffff">背景:白</option><option value="#000000">背景:黒</option><option value="#808080">背景:灰</option></select>
   <button id="setBtn" class="btn">設定</button>
   <button id="hideBtn" class="btn">UI隠す</button>
+  <button id="helpBtn" class="btn" title="使い方（?キー）">？使い方</button>
   <span id="padst">🎮 未接続</span>
 </div>
 <div id="stage" class="checker">
   <canvas id="gl"></canvas><canvas id="ov"></canvas>
-  <div id="hint">画像を選ぶ（ドロップ・貼り付けもOK）<br>→「位置合わせ」で胸・目・口・足元の印を合わせてね<br><small>背景透過PNGがおすすめ</small></div>
-  <div id="ehint">印をドラッグで移動・タップで選択<br>目は睫毛ごと囲う／口は閉じた口の線に<br>空いた所をドラッグで移動・ピンチ/ホイールで拡縮</div>
+  <div id="hint">画像を選ぶ（ドロップ・貼り付けもOK）<br>→「位置合わせ」で胸・目・口・足元の印を合わせてね<br><small>背景透過PNGがおすすめ ／ 使い方は上の「？使い方」</small></div>
+  <div id="ehint">印をドラッグで移動・タップで選択<br>目は睫毛ごと囲う／口は閉じた口の線に<br>目を選ぶと出る「瞳」の＋を黒目の中心へ（視線用）<br>空いた所をドラッグで移動・ピンチ/ホイールで拡縮</div>
   <div id="selbar">
-    <div class="row"><b id="selName">-</b><span style="flex:1"></span><button class="btn" id="mirrorBtn">反対側にコピー</button><button class="btn" id="delBtn">削除</button></div>
+    <div class="row"><b id="selName">-</b><span style="flex:1"></span><button class="btn" id="mirrorBtn">反対側にコピー</button><button class="btn" id="icBtn" title="瞳の中心を目の印の中心に戻す">瞳を中央に</button><button class="btn" id="dupBtn" title="少しずらして複製">複製</button><button class="btn" id="dupMBtn" title="足元を軸に左右反転して複製">左右反転で複製</button><button class="btn" id="delBtn">削除</button><button class="btn" id="foldBtn" title="スライダーをたたむ">▾</button></div>
+    <div id="selBody">
     <label>幅<input type="range" id="s_rx" min="0.005" max="0.5" step="0.001"></label>
     <label id="lbRy">高さ<input type="range" id="s_ry" min="0.005" max="0.5" step="0.001"></label>
     <label>角度 <span id="angV">0°</span><input type="range" id="s_a" min="-180" max="180" step="1"></label>
@@ -62,10 +112,30 @@ body.noui #top,body.noui #ctrl{display:none}body.noui #uiBack{display:block}
       <label>揺れ方<select id="s_type"><option value="0">ぷるん（中心が揺れる）</option><option value="1">ぶらぶら（線の側が根元）</option></select></label>
       <label>やわらかさ<input type="range" id="s_soft" min="0.3" max="3" step="0.05"></label>
     </div>
+    <div id="morow">
+      <label>口の描き方<select id="s_mMode"><option value="0">元の線を割る</option><option value="1">線を描き足す</option><option value="2">元の口を肌色で消して描く</option></select></label>
+      <div id="mline">
+        <label>口まわりの肌色<span><input type="color" id="c_mskin" value="#ffe6dc"> <button class="btn" id="mskinAuto" style="padding:2px 6px">自動</button></span></label>
+        <label>線の長さ<input type="range" id="s_mLen" min="0.2" max="1" step="0.01"></label>
+        <label>線の太さ<input type="range" id="s_mThk" min="0" max="0.15" step="0.001"></label>
+        <label>線のカーブ <small>(−へ・＋笑み)</small><input type="range" id="s_mCurve" min="-0.3" max="0.3" step="0.005"></label>
+      </div>
+    </div>
+    </div>
   </div>
+  <div id="mbar"><button class="btn" id="mPlay">▶</button><span id="mName"></span><input type="range" id="mSeek" min="0" max="1" step="0.001" value="0"><span id="mInfo"></span>
+    <button class="btn" id="mX2" title="拍を倍に（動きが遅いとき）">×2</button><button class="btn" id="mH2" title="拍を半分に（動きが速すぎるとき）">÷2</button>
+    <label><input type="checkbox" id="mSing">口パク</label><button class="btn" id="mClose" title="曲を閉じる">✕</button></div>
   <div id="panel"></div>
   <button id="uiBack" class="btn">UI</button>
   <div id="toast"></div>
+</div>
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div id="helpBox">
+    <div id="helpHead"><b id="helpTitle">ゆさゆさくんの使い方</b><span style="flex:1"></span><button class="btn" id="helpClose" title="閉じる（Esc）">✕ 閉じる</button></div>
+    <div id="helpToc"></div>
+    <div id="helpBody"></div>
+  </div>
 </div>
 <div id="ctrl">
   <button data-a="bL">左乳</button><button data-a="bB">両乳</button><button data-a="bR">右乳</button><button data-a="bounce">縦揺れ</button>
@@ -78,11 +148,13 @@ body.noui #top,body.noui #ctrl{display:none}body.noui #uiBack{display:block}
 const $=id=>document.getElementById(id);
 const stage=$('stage'),cv=$('gl'),ov=$('ov'),octx=ov.getContext('2d');
 const gl=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true});
-const XN=4;
+const XN=10;
 
 // ---------- shaders ----------
 const VS=`
 attribute vec2 aUV;
+attribute float aD;// 奥行き（0=奥〜1=手前、AIで作成。未作成なら0）
+uniform vec2 uTilt;uniform float uZ,uZc;
 uniform float uAsp,uA0,uA1,uS0,uS1,uBo,uSw,uSg,uPu;
 uniform vec4 uB0,uB1;
 uniform vec2 uO0,uO1,uPv,uSc,uPan;
@@ -108,6 +180,7 @@ void main(){
   p=uPv+rot(p-uPv,uSg*(0.3+0.7*hn));
   vec2 c=vec2(uPv.x,uPv.y*0.5);
   p=c+(p-c)*(1.0+uPu);
+  p+=(aD-uZc)*uZ*uTilt;// 視差：手前ほど傾けた方向へずれる（平均の奥行きを回転の中心に）
   vUV=aUV;
   gl_Position=vec4((p.x-uAsp*0.5)*uSc.x+uPan.x,-(p.y-0.5)*uSc.y+uPan.y,0.0,1.0);
 }`;
@@ -115,26 +188,34 @@ const FS=`
 precision highp float;
 varying vec2 vUV;
 uniform sampler2D uTex;
-uniform float uAsp,uBlink,uOpen,uAL,uAR,uAM,uBlush;
-uniform vec4 uEyeL,uEyeR,uMouth,uCk0,uCk1;
-uniform vec3 uSkin,uMCol,uTCol,uBCol;
+uniform float uAsp,uBlink,uOpen,uAL,uAR,uAM,uBlush,uMFill,uPx;
+uniform vec4 uEyeL,uEyeR,uMouth,uCk0,uCk1;uniform vec2 uGz,uIcL,uIcR;
+uniform vec3 uSkin,uMCol,uTCol,uBCol,uMSkin,uMLine;
+uniform sampler2D uDep;uniform vec2 uDT,uTilt;uniform float uZ,uLight;
+uniform vec4 uB0,uB1;uniform vec2 uO0,uO1;uniform float uA0,uA1;
 vec2 rot(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x-s*v.y,s*v.x+c*v.y);}
 vec4 tq(vec2 q){return texture2D(uTex,vec2(q.x/uAsp,q.y));}
 vec4 tl(vec4 E,float A,vec2 e){return tq(E.xy+rot(e*E.zw,A));}
-vec4 eye(vec4 col,vec2 q,vec4 E,float A){
-  if(uBlink<0.01)return col;
+// 視線：目の楕円の内側ほど uGz（楕円の半径比）だけ中身がずれて見えるよう、読む位置を逆にずらす。
+// 縁（睫毛・輪郭）は動かさない。ずれの勾配は 1 未満に収まる範囲で使う（折り返さないように）
+// c = 瞳の中心（楕円の半径比）。瞳のまわりほど大きく動かし、楕円の縁は必ず止める
+vec2 gw(vec2 e,vec2 c){return e-uGz*(1.0-smoothstep(0.25,0.9,length(e-c)))*(1.0-smoothstep(0.75,1.0,length(e)));}
+vec4 eye(vec4 col,vec2 q,vec4 E,float A,vec2 ic){
+  bool gz=dot(uGz,uGz)>1e-7;
+  if(uBlink<0.01&&!gz)return col;
   vec2 e=rot(q-E.xy,-A)/E.zw;float d=length(e);
   if(d>=1.0)return col;
+  if(uBlink<0.01)return tl(E,A,gw(e,ic));
   float s=sqrt(max(1.0-e.x*e.x,0.0));
   float top=-s,bot=s,t=uBlink;
   float lid=mix(top,0.35*s,t);
   float band=0.3*s;
   vec4 o;
   if(e.y<lid){o=vec4(uSkin,1.0);}
-  else if(e.y<lid+band){o=tl(E,A,vec2(e.x,top+(e.y-lid)));}
+  else if(e.y<lid+band){o=tl(E,A,gw(vec2(e.x,top+(e.y-lid)),ic));}
   else{
     float f=(e.y-lid-band)/max(bot-lid-band,0.001);
-    o=mix(tl(E,A,vec2(e.x,mix(top+band,bot,f))),vec4(uSkin,1.0),smoothstep(0.3,0.9,t));
+    o=mix(tl(E,A,gw(vec2(e.x,mix(top+band,bot,f)),ic)),vec4(uSkin,1.0),smoothstep(0.3,0.9,t));
   }
   return mix(col,o,smoothstep(1.0,0.75,d));
 }
@@ -157,6 +238,44 @@ vec4 mouth(vec4 col,vec2 q){
   else{yo=e.y+hu*(1.0-smoothstep(hu,hu+1.0,-e.y));}
   return tl(uMouth,uAM,vec2(e.x,yo));
 }
+// 口を描き直す。uMFill: 1=元の絵の上に描き足す / 2=元の口を肌色で消してから描く（開いた口のイラスト用）
+vec4 mouthDraw(vec4 col,vec2 q){
+  vec2 d=rot(q-uMouth.xy,-uAM);
+  vec2 e=d/uMouth.zw;float r=length(e);
+  bool fill=uMFill>1.5;
+  if(fill&&r>=1.0)return col;
+  vec3 o=col.rgb/max(col.a,0.001);
+  if(fill){
+    // 楕円の上下のすぐ外の肌を拾って縦に補間（陰影になじませる）。線や髪を拾ったら平均の肌色に寄せる
+    float sy=sqrt(max(1.0-e.x*e.x,0.0))*1.15+0.05;
+    vec3 t0=tl(uMouth,uAM,vec2(e.x,-sy)).rgb,t1=tl(uMouth,uAM,vec2(e.x,sy)).rgb;
+    t0=mix(t0,uMSkin,smoothstep(0.06,0.2,length(t0-uMSkin)));
+    t1=mix(t1,uMSkin,smoothstep(0.06,0.2,length(t1-uMSkin)));
+    o=mix(t0,t1,smoothstep(-sy,sy,e.y));
+  }
+  // uMLine = (長さ:楕円幅比, 太さ:楕円幅比 0で線なし, カーブ:+で笑み/−でへの字)
+  float W=uMouth.z*uMLine.x,H=uMouth.w*0.8,x=d.x/W;
+  if(abs(x)<1.0){
+    float s=pow(1.0-x*x,0.6);
+    float y0=W*uMLine.z*(0.5-x*x);
+    float hu=uOpen*s*0.3*H,hd=uOpen*s*H,dy=d.y-y0;
+    float ins=min(dy+hu,hd-dy);
+    float ia=step(0.0001,hu+hd)*smoothstep(-uPx*0.5,uPx*0.5,ins);
+    if(ia>0.0){
+      float yy=(dy+hu)/(hu+hd);
+      vec3 m=mix(uMCol,uTCol,smoothstep(0.55,0.8,yy)*smoothstep(0.75,0.35,abs(x)));
+      m*=mix(0.55,1.0,smoothstep(0.0,0.18,ins/max(hu+hd,1e-5)));
+      o=mix(o,m,ia);
+    }
+    vec3 lc=mix(uMSkin*0.4,uMCol,0.35);
+    float lw=max(uMouth.z*uMLine.y*(0.4+0.6*s),uPx*1.2);
+    float out_=max(-ins,0.0);
+    float la=(1.0-smoothstep(lw*0.5,lw*0.5+uPx,out_))*smoothstep(1.0,0.85,abs(x))*step(0.0005,uMLine.y);
+    o=mix(o,lc,la*(1.0-ia));
+  }
+  vec4 res=vec4(o*col.a,col.a);
+  return fill?mix(col,res,smoothstep(1.0,0.8,r)):res;
+}
 vec4 blush(vec4 col,vec2 q,vec4 C,float A){
   if(uBlush<0.01)return col;
   vec2 e=rot(q-C.xy,-A)/C.zw;float d=length(e);
@@ -166,22 +285,55 @@ vec4 blush(vec4 col,vec2 q,vec4 C,float A){
   c=mix(c,uBCol*0.75*col.a,h*uBlush*0.85);
   return vec4(c,col.a);
 }
+// 顔（両目と口の印のまわり）は陰影なし。アニメの顔はもともと平塗りなので、立体の陰影を乗せると汚れて見える
+float faceOff(vec2 q){
+  vec2 ec=(uEyeL.xy+uEyeR.xy)*0.5;float ed=max(length(uEyeR.xy-uEyeL.xy),0.02);
+  vec2 fc=mix(ec,uMouth.xy,0.45);
+  return smoothstep(0.8,1.2,length((q-fc)/vec2(ed*1.3,ed*1.4)));
+}
+float brw(vec2 q,vec4 B,float a){return 1.0-smoothstep(0.0,1.0,length(rot(q-B.xy,-a)/B.zw));}
+// 奥行きから法線を出して陰影。平らな所は元の色のまま、斜面だけ明暗とハイライトが付く
+vec4 shade(vec4 col,vec2 q){
+  if(uLight<0.001||col.a<0.004)return col;
+  // uDep.rg = ぼかした奥行きの傾き（q単位あたり、±8 を 0..1 に詰めたもの。JSで計算）
+  vec3 dt=texture2D(uDep,vUV).rgb;
+  float wgt=dt.b*faceOff(q);// 背景・輪郭の帯・顔には陰影を付けない
+  if(wgt<0.001)return col;
+  vec2 g=(dt.rg*2.0-1.0)*8.0*(0.4+uZ*3.0);
+  vec3 n=normalize(vec3(-g,1.0));
+  vec2 jb=brw(q,uB0,uA0)*uO0+brw(q,uB1,uA1)*uO1;// 胸の揺れで面の向きも揺らす
+  n=normalize(n+vec3(jb*6.0,0.0));
+  vec3 L=normalize(vec3(-0.45-uTilt.x*1.6,-0.65-uTilt.y*1.6,0.75));// 光は左上。体が回ると相対的に動く
+  vec3 H=normalize(L+vec3(0.0,0.0,1.0));
+  float dif=clamp(dot(n,L)-L.z,-0.6,0.6);
+  float sp=max(pow(max(dot(n,H),0.0),30.0)-pow(H.z,30.0),0.0);
+  float k=uLight*wgt;
+  vec3 c=col.rgb;
+  c*=mix(vec3(1.0),vec3(0.74,0.58,0.62),clamp(-dif*k*1.4,0.0,0.7));// 影は灰色でなく、ほんのり暖色で（アニメ塗り寄り）
+  c+=(vec3(col.a)-c)*clamp(dif*k,0.0,0.6)*0.5;// 光側は白へ寄せる（色飛び防止）
+  c+=vec3(sp*k*0.25)*col.a;
+  return vec4(min(c,vec3(col.a)),col.a);
+}
 void main(){
   vec2 q=vec2(vUV.x*uAsp,vUV.y);
   vec4 col=tq(q);
-  col=eye(col,q,uEyeL,uAL);col=eye(col,q,uEyeR,uAR);
-  col=mouth(col,q);
+  col=eye(col,q,uEyeL,uAL,uIcL);col=eye(col,q,uEyeR,uAR,uIcR);
+  if(uMFill>0.5)col=mouthDraw(col,q);else col=mouth(col,q);
   col=blush(col,q,uCk0,uAL);col=blush(col,q,uCk1,uAR);
+  col=shade(col,q);
   gl_FragColor=col;
 }`;
 function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o}
 const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
-const U={};['uAsp','uA0','uA1','uS0','uS1','uBo','uSw','uSg','uPu','uB0','uB1','uO0','uO1','uPv','uSc','uPan','uTex','uBlink','uOpen','uAL','uAR','uAM','uEyeL','uEyeR','uMouth','uSkin','uMCol','uTCol','uBlush','uCk0','uCk1','uBCol','uX[0]','uXp[0]'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+const U={};['uAsp','uA0','uA1','uS0','uS1','uBo','uSw','uSg','uPu','uB0','uB1','uO0','uO1','uPv','uSc','uPan','uTex','uBlink','uOpen','uAL','uAR','uAM','uEyeL','uEyeR','uMouth','uSkin','uMCol','uTCol','uBlush','uCk0','uCk1','uBCol','uMFill','uPx','uMSkin','uMLine','uTilt','uZ','uZc','uDep','uDT','uLight','uGz','uIcL','uIcR','uX[0]','uXp[0]'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
 const N=128,uv=[],idx=[];
 for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)uv.push(i/N,j/N);
 for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx.push(a,b,c,b,d,c)}
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uv),gl.STATIC_DRAW);
 const aUV=gl.getAttribLocation(prog,'aUV');gl.enableVertexAttribArray(aUV);gl.vertexAttribPointer(aUV,2,gl.FLOAT,false,0,0);
+// 頂点ごとの奥行き（立体化で更新）
+const aDv=new Float32Array((N+1)*(N+1)),dBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,dBuf);gl.bufferData(gl.ARRAY_BUFFER,aDv,gl.DYNAMIC_DRAW);
+const aDl=gl.getAttribLocation(prog,'aD');if(aDl>=0){gl.enableVertexAttribArray(aDl);gl.vertexAttribPointer(aDl,1,gl.FLOAT,false,0,0)}
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 
@@ -190,11 +342,17 @@ let tex=null,asp=1,imgData=null,IW=1,IH=1;
 const M={},SH={};
 let XP=[];// extra points {id,type,soft,x:Sp,y:Sp}
 const P={str:1,soft:1,breath:true,autoBlink:true,mic:false,skinAuto:true,skin:'#ffe6dc',mcol:'#6e1f2c',tcol:'#e07a86',bcol:'#ff5a78',ckY:2.2,
-  rhythm:false,bpm:128,pat:'mix',rStr:0.7,tere:false};
+  rhythm:false,bpm:128,pat:'mix',rStr:0.7,tere:false,mMode:0,mskin:'#ffe6dc',mskinAuto:true,mLen:0.8,mThk:0.045,mCurve:0.06,
+  d3amt:0.2,d3tilt:0.15,d3light:0.6,d3mouse:true,d3auto:false,
+  gazeMouse:true,gazeX:0.28,gazeY:0.1,tapHit:true,holdRep:true};
 function resetMarkers(){const c=asp/2;
   for(const k in M)delete M[k];for(const k in SH)delete SH[k];XP=[];
   Object.assign(M,{bl:[c-0.08,0.46],br:[c+0.08,0.46],el:[c-0.055,0.2],er:[c+0.055,0.2],mo:[c,0.27],pv:[c,1.0]});
-  Object.assign(SH,{bl:{rx:.09,ry:.09,a:0},br:{rx:.09,ry:.09,a:0},el:{rx:.045,ry:.035,a:0},er:{rx:.045,ry:.035,a:0},mo:{rx:.045,ry:.03,a:0}})}
+  Object.assign(SH,{bl:{rx:.09,ry:.09,a:0},br:{rx:.09,ry:.09,a:0},el:{rx:.045,ry:.035,a:0},er:{rx:.045,ry:.035,a:0},mo:{rx:.045,ry:.03,a:0}});
+  IC.el=[0,0];IC.er=[0,0]}
+// 瞳の中心（視線用）。目の楕円のローカル座標・半径比なので、目の印を動かしても付いてくる
+const IC={el:[0,0],er:[0,0]};
+const irisQ=k=>{const s=SH[k],c=IC[k];return[M[k][0]+Math.cos(s.a)*c[0]*s.rx-Math.sin(s.a)*c[1]*s.ry,M[k][1]+Math.sin(s.a)*c[0]*s.rx+Math.cos(s.a)*c[1]*s.ry]};
 resetMarkers();
 
 // ---------- physics ----------
@@ -222,13 +380,23 @@ function act(a,down,k=1){
     case 'sweat':spawnSweat();break;
     case 'heart':spawnHearts(6);break;
     case 'rhythm':setTog('rhythm',!P.rhythm);break;
+    case 'music':mPlay();break;
     case 'tap':tapTempo();break;
     case 'hideui':document.body.classList.toggle('noui');resize();break;
   }
 }
+// 押しっぱなしで連打：押した瞬間に1回（強さ1）、その後はリズムのBPMの間隔で「ノリの強さ」で繰り返す。
+// 入力元ごと（キー・画面ボタン・パッド・タップ）に id で管理。切り替え系（照れ・リズム等）は繰り返さない
+const REP=new Set(['bL','bR','bB','bounce','swayL','swayR','swing','pulse','blink','xall','all','sweat','heart']);
+const RP=new Map();
+function holdStart(id,fn){fn(1);if(P.holdRep)RP.set(id,{fn,t:0})}
+function holdEnd(id){RP.delete(id)}
+function repStep(dt){if(!RP.size)return;const per=60/Math.max(P.bpm,30);
+  for(const r of RP.values()){r.t+=dt;while(r.t>=per){r.t-=per;r.fn(P.rStr)}}}
+addEventListener('blur',()=>RP.clear());// キーを離したのを取りこぼした時の保険
 // rhythm
-function onBeat(n){const k=P.rStr;
-  switch(P.pat){
+function onBeat(n,pat=P.pat,k=P.rStr){
+  switch(pat){
     case 'tate':act('bounce',true,k*0.7);break;
     case 'yoko':sway.v+=0.4*P.str*k*swayDir;swayDir*=-1;break;
     case 'swing':act('swing',true,k*0.8);break;
@@ -243,11 +411,135 @@ function tapTempo(){const t=performance.now()/1000;taps=taps.filter(x=>t-x<2.5);
     P.bpm=Math.min(220,Math.max(50,bpm));const r=$('r_bpm');if(r){r.value=P.bpm;$('bpmV').textContent=P.bpm}}
   beatAcc=0;if(P.rhythm){beatN++;onBeat(beatN)}}
 let analyser=null,abuf=null;
+
+// ---------- music mode（曲を解析して拍に合わせて勝手に動く） ----------
+const MU={ctx:null,gain:null,an:null,fbuf:null,buf:null,src:null,name:'',playing:false,t0:0,off:0,
+  base:null,mult:1,bpm:0,beats:[],loud:[],kick:[],sec:[],bi:0,pat:'mix',fxT:0,sing:false,peak:0.05,seeking:false};
+const PATS=['mix','tate','yoko','swing','chichi'];
+// オンセット（音の立ち上がり）→ 自己相関でテンポ → 動的計画法で拍位置（Ellis 2007 方式）
+function analyzeMusic(buf){
+  const sr=buf.sampleRate,n=buf.length,nc=buf.numberOfChannels,hop=Math.max(256,Math.round(sr*0.0116)),fps=sr/hop;
+  const chs=[];for(let c=0;c<nc;c++)chs.push(buf.getChannelData(c));
+  const F=Math.floor(n/hop),eL=new Float32Array(F),eA=new Float32Array(F),aL=1-Math.exp(-2*Math.PI*150/sr);let lp=0;
+  for(let f=0;f<F;f++){let sl=0,sa=0;const o=f*hop;
+    for(let i=0;i<hop;i++){let x=0;for(let c=0;c<nc;c++)x+=chs[c][o+i];x/=nc;lp+=aL*(x-lp);sl+=lp*lp;sa+=x*x}
+    eL[f]=sl/hop;eA[f]=sa/hop}
+  const mean=a=>{let s=0;for(const v of a)s+=v;return s/Math.max(a.length,1)};
+  const gL=100/(mean(eL)+1e-12),gA=100/(mean(eA)+1e-12);
+  const raw=new Float32Array(F),kraw=new Float32Array(F);
+  for(let f=1;f<F;f++){const dl=Math.max(0,Math.log1p(gL*eL[f])-Math.log1p(gL*eL[f-1])),da=Math.max(0,Math.log1p(gA*eA[f])-Math.log1p(gA*eA[f-1]));
+    raw[f]=0.6*dl+0.4*da;kraw[f]=dl}
+  // 局所平均を引いて半波整流 → 標準偏差で正規化
+  const W=Math.max(1,Math.round(fps*0.25)),cs=new Float64Array(F+1);for(let f=0;f<F;f++)cs[f+1]=cs[f]+raw[f];
+  const on=new Float32Array(F);let sq=0;
+  for(let f=0;f<F;f++){const a=Math.max(0,f-W),b=Math.min(F,f+W+1);on[f]=Math.max(0,raw[f]-(cs[b]-cs[a])/(b-a));sq+=on[f]*on[f]}
+  const sd=Math.sqrt(sq/Math.max(F,1))||1;for(let f=0;f<F;f++)on[f]/=sd;
+  // テンポ：70〜180BPM の自己相関（倍の周期も加点）× 120BPM 付近を好む事前分布
+  const ac=l=>{let s=0;for(let f=l;f<F;f++)s+=on[f]*on[f-l];return s/Math.max(F-l,1)};
+  const l0=Math.floor(fps*60/180),l1=Math.ceil(fps*60/70),sc=[];
+  for(let l=l0;l<=l1;l++){const bpm=fps*60/l,pr=Math.exp(-0.5*Math.pow(Math.log2(bpm/120)/0.9,2));sc.push((ac(l)+0.5*ac(2*l))*pr)}
+  let bi=0;for(let i=1;i<sc.length;i++)if(sc[i]>sc[bi])bi=i;
+  let per=l0+bi;if(bi>0&&bi<sc.length-1){const a=sc[bi-1],b=sc[bi],c=sc[bi+1],d=a-2*b+c;if(d<0)per+=0.5*(a-c)/d}
+  // 拍位置：DP（拍間隔が per から外れるほど減点）
+  const score=new Float32Array(F),back=new Int32Array(F).fill(-1),tight=100;
+  for(let f=0;f<F;f++){let best=-Infinity,bj=-1;
+    for(let j=Math.max(0,f-Math.round(per*2));j<=f-Math.round(per/2);j++){const v=score[j]-tight*Math.pow(Math.log((f-j)/per),2);if(v>best){best=v;bj=j}}
+    if(bj>=0&&best>0){score[f]=on[f]+best;back[f]=bj}else score[f]=on[f]}
+  let end=Math.max(0,F-Math.round(per*2));for(let f=end;f<F;f++)if(score[f]>score[end])end=f;
+  const bf=[];for(let f=end;f>=0;f=back[f])bf.push(f);bf.reverse();
+  // 拍ごとの音量・キックの強さ（95パーセンタイルで 0..1 に）
+  const p95=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length*0.95)]||1};
+  const rl=bf.map((f,i)=>{const g=bf[i+1]||Math.min(F,f+Math.round(per));let s=0;for(let k=f;k<g;k++)s+=eA[k];return Math.sqrt(s/Math.max(g-f,1))});
+  const rk=bf.map(f=>{let m=0;for(let k=Math.max(0,f-2);k<=Math.min(F-1,f+2);k++)m=Math.max(m,kraw[k]);return m});
+  const nl=p95(rl),nk=p95(rk);
+  return{bpm:fps*60/per,beats:bf.map(f=>f/fps),loud:rl.map(v=>Math.min(1,v/nl)),kick:rk.map(v=>Math.min(1,v/nk))}}
+// ×2 / ÷2 の補正を反映して拍列を作り直す
+function deriveBeats(){const b=MU.base;if(!b)return;let t=b.beats,l=b.loud,k=b.kick;
+  if(MU.mult===2){const T=[],L=[],K=[];t.forEach((v,i)=>{T.push(v);L.push(l[i]);K.push(k[i]);if(i+1<t.length){T.push((v+t[i+1])/2);L.push(l[i]*0.8);K.push(k[i]*0.5)}});t=T;l=L;k=K}
+  else if(MU.mult===0.5){let s0=0,s1=0;k.forEach((v,i)=>i%2?s1+=v:s0+=v);const par=s1>s0?1:0,f=(_,i)=>i%2===par;t=t.filter(f);l=l.filter(f);k=k.filter(f)}
+  MU.beats=t;MU.loud=l;MU.kick=k;MU.bpm=b.bpm*MU.mult;
+  MU.sec=l.map((_,i)=>{let s=0,n=0;for(let j=Math.max(0,i-4);j<=Math.min(l.length-1,i+4);j++){s+=l[j];n++}return s/n});
+  MU.bi=firstBeat(mPos())}
+const firstBeat=t=>{let i=0;while(i<MU.beats.length&&MU.beats[i]<t)i++;return i};
+const mPos=()=>MU.playing?MU.ctx.currentTime-MU.t0:MU.off;
+function pickPat(sec){const r=Math.random();
+  if(sec<0.3)return r<0.6?'yoko':'swing';
+  if(sec<0.6)return['tate','yoko','swing','mix'][Math.floor(r*4)];
+  return r<0.6?'mix':'chichi'}
+function musicBeat(i,now){const L=MU.loud[i],K=MU.kick[i],sec=MU.sec[i];
+  if(i%8===0)MU.pat=pickPat(sec);
+  const k=P.rStr*(0.35+0.9*L);
+  onBeat(i,MU.pat,k);
+  if(K>0.75&&sec>0.55&&MU.pat!=='tate')act('bounce',true,k*0.4);
+  if(i>=8&&now-MU.fxT>4){const d=sec-MU.sec[i-8];
+    if(d>0.3){spawnHearts(5);MU.fxT=now}else if(d<-0.35){spawnSweat();MU.fxT=now}}}
+function musicTick(now){
+  // 少し早めに叩く（バネが最大になるまでの遅れ分）。出力遅延も考慮
+  const pos=mPos()-(MU.ctx.outputLatency||MU.ctx.baseLatency||0)+0.06;
+  while(MU.bi<MU.beats.length&&MU.beats[MU.bi]<=pos){musicBeat(MU.bi,now);MU.bi++}}
+function singLevel(){if(!MU.an)return 0;MU.an.getByteFrequencyData(MU.fbuf);
+  const hz=MU.ctx.sampleRate/MU.an.fftSize,a=Math.round(300/hz),b=Math.round(3000/hz);let s=0;for(let i=a;i<=b;i++)s+=MU.fbuf[i];
+  const v=s/(b-a+1)/255;MU.peak=Math.max(v,MU.peak*0.997,0.05);return Math.min(1,Math.max(0,(v/MU.peak-0.55)*2.4))}
+async function loadMusic(f){
+  if(!MU.ctx){MU.ctx=new AudioContext();MU.gain=MU.ctx.createGain();MU.gain.connect(MU.ctx.destination);
+    MU.an=MU.ctx.createAnalyser();MU.an.fftSize=1024;MU.fbuf=new Uint8Array(MU.an.frequencyBinCount);MU.gain.connect(MU.an)}
+  MU.ctx.resume().catch(()=>{});
+  mStopSrc();MU.playing=false;toast('曲を解析中…');
+  try{const buf=await MU.ctx.decodeAudioData(await f.arrayBuffer());
+    await new Promise(r=>setTimeout(r,30));
+    MU.buf=buf;MU.base=analyzeMusic(buf);MU.mult=1;MU.off=0;MU.name=f.name.replace(/\.[^.]+$/,'');deriveBeats();
+    $('mName').textContent=MU.name;$('mName').title=f.name;$('mSing').checked=MU.sing;$('mbar').classList.add('show');
+    toast(`BPM ${Math.round(MU.bpm)} で合わせます（ずれたら ×2 / ÷2）`,2500);mPlay()}
+  catch(e){toast('曲を読み込めませんでした：'+e.message,3500)}}
+function mStopSrc(){if(MU.src){const s=MU.src;MU.src=null;try{s.stop()}catch(e){}}}
+function mPlay(){if(!MU.buf)return;
+  if(MU.playing){MU.off=mPos();mStopSrc();MU.playing=false}
+  else{MU.ctx.resume().catch(()=>{});if(MU.off>=MU.buf.duration-0.05)MU.off=0;
+    const s=MU.ctx.createBufferSource();s.buffer=MU.buf;s.connect(MU.gain);
+    s.onended=()=>{if(MU.src===s){MU.src=null;MU.playing=false;MU.off=0;updMbar(true)}};
+    s.start(0,MU.off);MU.src=s;MU.t0=MU.ctx.currentTime-MU.off;MU.playing=true;MU.bi=firstBeat(MU.off);MU.pat=pickPat(MU.sec[MU.bi]||0.5);
+    if(P.rhythm)setTog('rhythm',false)}
+  updMbar(true)}
+function mSeek(t){const was=MU.playing;if(was){mStopSrc();MU.playing=false}MU.off=Math.max(0,Math.min(t,MU.buf.duration));MU.bi=firstBeat(MU.off);if(was)mPlay();else updMbar(true)}
+let mbT=0;
+function updMbar(force){if(!MU.buf)return;const now=performance.now();if(!force&&now-mbT<250)return;mbT=now;
+  const p=mPos(),d=MU.buf.duration,fm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+  $('mPlay').textContent=MU.playing?'⏸':'▶';if(!MU.seeking)$('mSeek').value=d?p/d:0;
+  $('mInfo').textContent=`${fm(p)}/${fm(d)}  BPM ${Math.round(MU.bpm)}`}
+
+// ---------- 立体の傾き（マウス / 右スティック / ジャイロ / 自動 ＋ 体の揺れ） ----------
+const tiltX=new Sp(40,9),tiltY=new Sp(40,9),TL={x:0,y:0},MS={in:false,x:0,y:0},GY={on:false,x:0,y:0,g0:null,b0:null};let padRS=[0,0];
+function tiltStep(dt,now){let tx=0,ty=0;
+  if(P.d3mouse&&MS.in&&!editing){tx+=MS.x;ty+=MS.y}
+  if(P.d3auto){tx+=0.7*Math.sin(now*0.6);ty+=0.35*Math.sin(now*0.43)}
+  tx+=padRS[0];ty+=padRS[1];if(GY.on){tx+=GY.x;ty+=GY.y}
+  const cl=v=>Math.max(-1,Math.min(1,v));tiltX.t=cl(tx)*P.d3tilt;tiltY.t=cl(ty)*P.d3tilt;tiltX.step(dt);tiltY.step(dt);
+  TL.x=tiltX.x+sway.x*2.5+swing.x*0.4;TL.y=tiltY.x-bounce.x*0.8}
+// ---------- 視線（瞳がマウスを追う） ----------
+// 両目の真ん中から見たマウスの向きを、目の楕円の半径比のずれ（横 gazeX・縦 gazeY が最大）にする。
+// 上下は瞳が上下のまぶたに当たって潰れやすいので小さめが既定
+const gzX=new Sp(150,18),gzY=new Sp(150,18);
+function gazeStep(dt){let tx=0,ty=0;
+  if(P.gazeMouse&&MS.in&&!editing&&tex){
+    const il=irisQ('el'),ir=irisQ('er'),c=toS(deform([(il[0]+ir[0])/2,(il[1]+ir[1])/2]));
+    const R=Math.max(Math.hypot(ir[0]-il[0],ir[1]-il[1])*S*2.5,40);// 目の間隔の2.5倍離れたら最大
+    const dx=((MS.x+1)/2*CW-c[0])/R,dy=((MS.y+1)/2*CH-c[1])/R,l=Math.hypot(dx,dy),k=l>1?1/l:1;
+    tx=dx*k;ty=dy*k}
+  gzX.t=tx*P.gazeX;gzY.t=ty*P.gazeY;gzX.step(dt);gzY.step(dt)}
+function onOri(e){if(e.gamma==null)return;if(GY.g0==null){GY.g0=e.gamma;GY.b0=e.beta}
+  GY.x=Math.max(-1,Math.min(1,(e.gamma-GY.g0)/25));GY.y=Math.max(-1,Math.min(1,(e.beta-GY.b0)/25))}
+async function setGyro(on){
+  if(!on){removeEventListener('deviceorientation',onOri);GY.on=false;GY.x=GY.y=0;return}
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw 0;
+    GY.g0=null;addEventListener('deviceorientation',onOri);GY.on=true;toast('いまの向きを正面にしました',1500)}
+  catch(e){GY.on=false;$('k_d3gyro').checked=false;toast('ジャイロを使えませんでした',2000)}}
+
 function physics(dt,now){
   B.forEach(b=>{b.x.k=b.y.k=170/P.soft;b.x.d=b.y.d=5*Math.sqrt(1/P.soft)});
   XP.forEach(p=>{const k=(p.type?70:150)/p.soft;p.x.k=p.y.k=k;p.x.d=p.y.d=(p.type?3:5)*Math.sqrt(1/p.soft)});
   bounce.t=P.breath?0.006*Math.sin(now*2.2):0;
-  if(P.rhythm){beatAcc+=dt*P.bpm/60;while(beatAcc>=1){beatAcc-=1;beatN++;onBeat(beatN)}}
+  if(MU.playing)musicTick(now);
+  else if(P.rhythm){beatAcc+=dt*P.bpm/60;while(beatAcc>=1){beatAcc-=1;beatN++;onBeat(beatN)}}
   const sub=4,h=dt/sub,pv=M.pv,inert=0.7;
   const inertia=(m,sx,sy,dB,dS,dG,dP,vk)=>{const hh=Math.max(pv[1]-m[1],0),hn=hh/Math.max(pv[1],0.05);
     sy.v+=(hh*dB-(m[1]-pv[1]*0.5)*dP)*inert*vk;sx.v-=(hn*dS+hh*(0.3+0.7*hn)*dG+(m[0]-pv[0])*dP)*inert};
@@ -258,9 +550,11 @@ function physics(dt,now){
     B.forEach((b,i)=>{inertia(i?M.br:M.bl,b.x,b.y,...d,1);b.x.step(h);b.y.step(h);b.s.step(h)});
     XP.forEach(p=>{inertia(M[p.id],p.x,p.y,...d,p.type?0.3:1);p.x.step(h);p.y.step(h)});
   }
+  tiltStep(dt,now);gazeStep(dt);repStep(dt);
   blinkT+=dt;if(P.autoBlink){nextBlink-=dt;if(nextBlink<=0){blinkT=0;nextBlink=2+Math.random()*4}}
   const talking=hold.key||hold.touch||hold.pad;
   if(P.mic&&analyser){analyser.getFloatTimeDomainData(abuf);let r=0;for(const v of abuf)r+=v*v;r=Math.sqrt(r/abuf.length);openT=Math.min(1,Math.max(0,(r-0.015)*10))}
+  else if(MU.sing&&MU.playing&&!talking)openT=singLevel();
   else if(talking){syl-=dt;if(syl<=0){syl=0.08+Math.random()*0.08;openT=Math.random()<0.2?0.1:0.35+Math.random()*0.65}}
   else openT=0;
   openV+=(openT-openV)*Math.min(1,dt*25);
@@ -324,10 +618,13 @@ function draw(){
   gl.uniform2f(U.uSc,S*2/CW,S*2/CH);gl.uniform2f(U.uPan,V.x*2/CW,-V.y*2/CH);
   gl.uniform1f(U.uBlink,blinkVal());gl.uniform1f(U.uOpen,openV);
   gl.uniform4fv(U.uEyeL,sb('el'));gl.uniform4fv(U.uEyeR,sb('er'));gl.uniform4fv(U.uMouth,sb('mo'));
-  gl.uniform1f(U.uAL,SH.el.a);gl.uniform1f(U.uAR,SH.er.a);gl.uniform1f(U.uAM,SH.mo.a);
+  gl.uniform2f(U.uGz,gzX.x,gzY.x);gl.uniform2fv(U.uIcL,IC.el);gl.uniform2fv(U.uIcR,IC.er);gl.uniform1f(U.uAL,SH.el.a);gl.uniform1f(U.uAR,SH.er.a);gl.uniform1f(U.uAM,SH.mo.a);
   gl.uniform1f(U.uBlush,blushV);gl.uniform4fv(U.uCk0,cheek('el',-1));gl.uniform4fv(U.uCk1,cheek('er',1));
   gl.uniform3fv(U.uSkin,hex(P.skin));gl.uniform3fv(U.uMCol,hex(P.mcol));gl.uniform3fv(U.uTCol,hex(P.tcol));gl.uniform3fv(U.uBCol,hex(P.bcol));
-  gl.uniform1i(U.uTex,0);
+  gl.uniform1f(U.uMFill,P.mMode);gl.uniform3fv(U.uMSkin,hex(P.mskin));gl.uniform1f(U.uPx,1/Math.max(S,1));gl.uniform3f(U.uMLine,P.mLen,P.mThk,P.mCurve);
+  gl.uniform1i(U.uTex,0);gl.uniform1i(U.uDep,1);
+  gl.uniform2f(U.uTilt,TL.x,TL.y);gl.uniform1f(U.uZ,depth?P.d3amt:0);gl.uniform1f(U.uZc,depth?depth.zc:0);gl.uniform1f(U.uLight,depth?P.d3light:0);
+  if(depth){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.activeTexture(gl.TEXTURE0);gl.uniform2f(U.uDT,1/depth.w,1/depth.h)}
   gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_SHORT,0);
 }
 const MK={bl:['左乳','#ff6b9a'],br:['右乳','#ff6b9a'],el:['左目','#6bd0ff'],er:['右目','#6bd0ff'],mo:['口','#ffd36b'],pv:['足元','#9dff6b']};
@@ -345,6 +642,11 @@ function drawOv(){
     else{octx.setLineDash([]);octx.moveTo(x-14,y);octx.lineTo(x+14,y);octx.moveTo(x,y-14);octx.lineTo(x,y+14);octx.stroke()}
     octx.setLineDash([]);octx.beginPath();octx.arc(x,y,on?6:4,0,7);octx.fill();
     octx.font='bold 12px sans-serif';octx.lineWidth=3;octx.strokeStyle='#000';octx.strokeText(lab,x+7,y-7);octx.fillText(lab,x+7,y-7)}
+  // 瞳の中心（＋）。目を選んでいる時はこれをドラッグで動かす
+  for(const k of['el','er']){const [x,y]=toS(irisQ(k)),on=k===sel,r=on?9:5;
+    octx.lineWidth=on?2:1.2;octx.strokeStyle=on?'#fff':'#ffffffaa';octx.beginPath();octx.arc(x,y,r,0,7);
+    octx.moveTo(x-r*1.6,y);octx.lineTo(x+r*1.6,y);octx.moveTo(x,y-r*1.6);octx.lineTo(x,y+r*1.6);octx.stroke();
+    if(on){octx.font='bold 11px sans-serif';octx.lineWidth=3;octx.strokeStyle='#000';octx.strokeText('瞳',x+10,y+14);octx.fillStyle='#fff';octx.fillText('瞳',x+10,y+14)}}
 }
 
 // ---------- edit / selection ----------
@@ -352,65 +654,257 @@ let editing=false,sel=null,xid=0;
 function setEdit(v){editing=v;document.body.classList.toggle('editing',v);$('editBtn').classList.toggle('on',v);$('ehint').style.display=v?'block':'none';showSel()}
 $('editBtn').onclick=()=>setEdit(!editing);
 const curX=()=>XP.find(p=>p.id===sel);
+// 設定パネルの開閉。body.panel のとき下のバー類はパネルの左側に寄せる（CSS）
+function setPanel(v){panel.classList.toggle('show',v);$('setBtn').classList.toggle('on',v);document.body.classList.toggle('panel',v);
+  if(v&&innerWidth<NARROW&&sel){sel=null;showSel()}}// スマホ幅で設定を開いたら印の選択を外す（重なるため）
+const NARROW=700;// これより狭いとパネルの横にバーを置けない
 function showSel(){const bar=$('selbar');if(!editing||!sel||!SH[sel]){bar.style.display='none';return}
+  if(innerWidth<NARROW&&panel.classList.contains('show'))setPanel(false);// スマホ幅では印を選んだら設定を閉じる
   bar.style.display='block';const s=SH[sel],x=curX();$('selName').textContent=markLabel(sel)[0];
   $('s_rx').value=s.rx;$('s_ry').value=s.ry;$('s_a').value=Math.round(s.a*180/Math.PI);$('angV').textContent=Math.round(s.a*180/Math.PI)+'°';
   $('lbRy').firstChild.textContent=sel==='mo'?'開き':'高さ';$('mirrorBtn').style.display=PAIR[sel]?'':'none';
-  $('delBtn').style.display=x?'':'none';$('xrow').style.display=x?'block':'none';
+  ['delBtn','dupBtn','dupMBtn'].forEach(k=>$(k).style.display=x?'':'none');$('icBtn').style.display=IC[sel]?'':'none';$('xrow').style.display=x?'block':'none';
+  $('morow').style.display=sel==='mo'?'block':'none';$('s_mMode').value=P.mMode;$('c_mskin').value=P.mskin;
+  $('mline').style.display=P.mMode?'block':'none';['mLen','mThk','mCurve'].forEach(k=>$('s_'+k).value=P[k]);
+  if(sel==='mo')$('lbRy').firstChild.textContent=P.mMode===2?'高さ(消す範囲)':'開き';
   if(x){$('s_type').value=x.type;$('s_soft').value=x.soft}}
-$('s_rx').oninput=e=>{SH[sel].rx=+e.target.value;if(sel[0]==='e')autoSkin()};
-$('s_ry').oninput=e=>{SH[sel].ry=+e.target.value;if(sel[0]==='e')autoSkin()};
-$('s_a').oninput=e=>{SH[sel].a=e.target.value*Math.PI/180;$('angV').textContent=e.target.value+'°'};
+$('s_rx').oninput=e=>{SH[sel].rx=+e.target.value;if(sel[0]==='e')autoSkin();if(sel==='mo')autoMSkin()};
+$('s_ry').oninput=e=>{SH[sel].ry=+e.target.value;if(sel[0]==='e')autoSkin();if(sel==='mo')autoMSkin()};
+$('s_a').oninput=e=>{SH[sel].a=e.target.value*Math.PI/180;$('angV').textContent=e.target.value+'°';if(sel==='mo')autoMSkin()};
+$('s_mMode').onchange=e=>{P.mMode=+e.target.value;if(P.mMode)autoMSkin();showSel()};
+$('c_mskin').oninput=e=>{P.mskin=e.target.value;P.mskinAuto=false};
+$('mskinAuto').onclick=()=>{P.mskinAuto=true;autoMSkin()};
+['mLen','mThk','mCurve'].forEach(k=>$('s_'+k).oninput=e=>P[k]=+e.target.value);
 $('s_type').onchange=e=>{const x=curX();if(x){x.type=+e.target.value;x.x.x=x.x.v=x.y.x=x.y.v=0}};
 $('s_soft').oninput=e=>{const x=curX();if(x)x.soft=+e.target.value};
 $('mirrorBtn').onclick=()=>{const s=SH[sel];SH[PAIR[sel]]={rx:s.rx,ry:s.ry,a:-s.a}};
 $('delBtn').onclick=()=>{XP=XP.filter(p=>p.id!==sel);delete M[sel];delete SH[sel];sel=null;showSel()};
-$('addBtn').onclick=()=>{if(!tex)return;if(XP.length>=XN){$('addBtn').textContent='最大'+XN+'個';setTimeout(()=>$('addBtn').textContent='＋揺れポイント',1200);return}
+const xFull=b=>{if(XP.length<XN)return false;b.dataset.t??=b.textContent;b.textContent='最大'+XN+'個';
+  clearTimeout(b._t);b._t=setTimeout(()=>b.textContent=b.dataset.t,1200);return true};
+$('addBtn').onclick=()=>{if(!tex||xFull($('addBtn')))return;
   const id='x'+(xid++);M[id]=toQ(CW/2,CH/2);SH[id]={rx:.08,ry:.12,a:0};
   XP.push({id,type:1,soft:1,dir:1,x:new Sp(70,3),y:new Sp(70,3)});sel=id;showSel()};
+// 揺れポイントの複製。mir=true は足元（無ければ画像の中央）を軸に左右反転
+function dupX(mir,b){const x=curX();if(!x||xFull(b))return;const m=M[sel],s=SH[sel],id='x'+(xid++);
+  if(mir){const ax=M.pv?M.pv[0]:asp/2;M[id]=[2*ax-m[0],m[1]];SH[id]={rx:s.rx,ry:s.ry,a:-s.a}}
+  else{M[id]=[m[0]+0.03,m[1]+0.03];SH[id]={rx:s.rx,ry:s.ry,a:s.a}}
+  XP.push({id,type:x.type,soft:x.soft,dir:1,x:new Sp(70,3),y:new Sp(70,3)});sel=id;showSel()}
+$('icBtn').onclick=()=>{if(IC[sel])IC[sel]=[0,0]};
+$('dupBtn').onclick=e=>dupX(false,e.currentTarget);$('dupMBtn').onclick=e=>dupX(true,e.currentTarget);
+$('foldBtn').onclick=()=>{const f=$('selbar').classList.toggle('fold');$('foldBtn').textContent=f?'▸':'▾'};
+
+// ---------- 位置合わせオフの時：胸・揺れポイント・目をクリック/タップで揺らす ----------
+// 体の揺れで動いた位置（deform）で判定。重なっていたら中心にいちばん近い範囲ひとつ
+function tapTarget(p){if(editing||!tex||!P.tapHit)return null;const q=toQ(...p);let best=null,bd=1;
+  for(const k of['bl','br','el','er',...XP.map(x=>x.id)]){const s=SH[k];if(!s||!M[k])continue;
+    const c=deform(M[k]),l=rotv([q[0]-c[0],q[1]-c[1]],-s.a),d=Math.hypot(l[0]/s.rx,l[1]/s.ry)/(1+pulse.x);
+    if(d<bd){bd=d;best=k}}
+  return best}
+function tapHit(t,k=1){if(t==='bl')hitB(0,k);else if(t==='br')hitB(1,k);else if(t==='el'||t==='er')blinkT=0;
+  else{const i=XP.findIndex(x=>x.id===t);if(i>=0)hitX(i,k)}}
 
 // ---------- pointer: marker drag / pan / pinch ----------
-const ptrs=new Map();let mode=null,g0=null;
+const ptrs=new Map();let mode=null,g0=null,tapP=null;
 const loc=e=>{const r=stage.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 stage.addEventListener('pointerdown',e=>{
-  if(e.target.closest('#panel,#selbar,#uiBack'))return;
+  if(e.target.closest('#panel,#selbar,#uiBack,#mbar'))return;
   stage.setPointerCapture(e.pointerId);const p=loc(e);ptrs.set(e.pointerId,p);
   if(ptrs.size===1){
-    let best=null,bd=40;
-    if(editing&&tex)for(const k of marks()){const [sx,sy]=toS(M[k]);const d=Math.hypot(sx-p[0],sy-p[1]);if(d<bd){bd=d;best=k}}
-    if(best){mode='drag';sel=best;const q=toQ(...p);g0={k:best,off:[M[best][0]-q[0],M[best][1]-q[1]]};showSel()}
+    // 見るモードでは範囲をタップで揺らす。押したままなら連打、動かしたらパンに切り替えて連打は止める
+    const tt=tapTarget(p);if(tt){holdStart('t'+e.pointerId,k=>tapHit(tt,k));tapP=p}
+    let best=null,bd=40,iris=null;
+    if(editing&&tex){
+      // 選んでいる目の「瞳」の＋をつかんだら瞳の中心を動かす。選んでいる印は楕円の内側どこでもつかめる
+      if((sel==='el'||sel==='er')&&Math.hypot(...toS(irisQ(sel)).map((v,i)=>v-p[i]))<16)iris=sel;
+      for(const k of marks()){const [sx,sy]=toS(M[k]);const d=Math.hypot(sx-p[0],sy-p[1]);if(d<bd){bd=d;best=k}}
+      if(sel&&SH[sel]&&!best){const s=SH[sel],q=toQ(...p),l=rotv([q[0]-M[sel][0],q[1]-M[sel][1]],-s.a);
+        if(Math.hypot(l[0]/s.rx,l[1]/s.ry)<1)best=sel}}
+    if(iris){mode='iris';g0={k:iris}}
+    else if(best){mode='drag';sel=best;const q=toQ(...p);g0={k:best,off:[M[best][0]-q[0],M[best][1]-q[1]]};showSel()}
     else{mode='pan';g0={p,v:[V.x,V.y]}}
   }else if(ptrs.size===2){const [a,b]=[...ptrs.values()];const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
     mode='pinch';g0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:V.z,anchor:toQ(...mid)}}
 });
 stage.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=loc(e);ptrs.set(e.pointerId,p);
-  if(mode==='drag'){const q=toQ(...p);M[g0.k]=[q[0]+g0.off[0],q[1]+g0.off[1]];if(P.skinAuto&&g0.k[0]==='e')autoSkin()}
+  if(tapP&&Math.hypot(p[0]-tapP[0],p[1]-tapP[1])>8){holdEnd('t'+e.pointerId);tapP=null}
+  if(mode==='iris'){const k=g0.k,s=SH[k],q=toQ(...p),l=rotv([q[0]-M[k][0],q[1]-M[k][1]],-s.a);
+    let u=l[0]/s.rx,v=l[1]/s.ry;const n=Math.hypot(u,v);if(n>0.7){u*=0.7/n;v*=0.7/n}IC[k]=[u,v]}
+  else if(mode==='drag'){const q=toQ(...p);M[g0.k]=[q[0]+g0.off[0],q[1]+g0.off[1]];if(P.skinAuto&&g0.k[0]==='e')autoSkin();if(g0.k==='mo')autoMSkin()}
   else if(mode==='pan'){V.x=g0.v[0]+p[0]-g0.p[0];V.y=g0.v[1]+p[1]-g0.p[1]}
   else if(mode==='pinch'&&ptrs.size>=2){const [a,b]=[...ptrs.values()];zoomAt(g0.z*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(g0.d,1),(a[0]+b[0])/2,(a[1]+b[1])/2,g0.anchor)}
 });
-const pend=e=>{ptrs.delete(e.pointerId);if(ptrs.size===0)mode=null;else if(mode==='pinch'){const p=[...ptrs.values()][0];mode='pan';g0={p,v:[V.x,V.y]}}};
+// マウス位置で立体を傾ける（ボタンを押していない時だけ追従）
+stage.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const p=loc(e);MS.in=true;MS.x=p[0]/CW*2-1;MS.y=p[1]/CH*2-1;
+  stage.style.cursor=tapTarget(p)?'pointer':''});
+stage.addEventListener('pointerleave',()=>MS.in=false);
+const pend=e=>{ptrs.delete(e.pointerId);holdEnd('t'+e.pointerId);tapP=null;if(ptrs.size===0)mode=null;else if(mode==='pinch'){const p=[...ptrs.values()][0];mode='pan';g0={p,v:[V.x,V.y]}}};
 stage.addEventListener('pointerup',pend);stage.addEventListener('pointercancel',pend);
-stage.addEventListener('wheel',e=>{if(e.target.closest('#panel,#selbar'))return;e.preventDefault();const p=loc(e);zoomAt(V.z*Math.exp(-e.deltaY*0.0015),p[0],p[1])},{passive:false});
+stage.addEventListener('wheel',e=>{if(e.target.closest('#panel,#selbar,#mbar'))return;e.preventDefault();const p=loc(e);zoomAt(V.z*Math.exp(-e.deltaY*0.0015),p[0],p[1])},{passive:false});
 
 // ---------- image ----------
-function loadFile(f){if(!f||!f.type.startsWith('image/'))return;const im=new Image();im.onload=()=>{
+let srcBlob=null;// 元画像ファイル（保存時にそのまま埋め込む）
+function loadFile(f){if(!f||!f.type.startsWith('image/'))return;srcBlob=f;const u=URL.createObjectURL(f);
+  loadImage(u,()=>{URL.revokeObjectURL(u);autoSkin();autoMSkin();setEdit(true);
+    if(G.key&&G.auto)autoDetect();else if(!G.key)toast('位置合わせしてね（APIキーを設定すると自動配置できます）',2500)})}
+function loadImage(url,after){const im=new Image();im.onerror=()=>toast('画像を読み込めませんでした',2500);im.onload=()=>{
   const sc=Math.min(1,2048/Math.max(im.width,im.height));IW=Math.round(im.width*sc);IH=Math.round(im.height*sc);
   const c=document.createElement('canvas');c.width=IW;c.height=IH;const x=c.getContext('2d');x.drawImage(im,0,0,IW,IH);imgData=x.getImageData(0,0,IW,IH).data;
   asp=IW/IH;if(!tex)tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  srcCanvas=c;resetMarkers();autoPivot();V.z=1;V.x=V.y=0;resize();autoSkin();$('hint').style.display='none';URL.revokeObjectURL(im.src);sel=null;setEdit(true);
-  if(G.key&&G.auto)autoDetect();else if(!G.key)toast('位置合わせしてね（APIキーを設定すると自動配置できます）',2500)};
-  im.src=URL.createObjectURL(f)}
-$('file').onchange=e=>loadFile(e.target.files[0]);
-addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])});
+  srcCanvas=c;resetMarkers();clearDepth();autoPivot();V.z=1;V.x=V.y=0;resize();$('hint').style.display='none';sel=null;after()};
+  im.src=url}
+const isAudio=f=>f.type.startsWith('audio/')||/\.(mp3|wav|ogg|oga|m4a|aac|flac|opus|webm)$/i.test(f.name);
+const isJSON=f=>f.type==='application/json'||/\.json$/i.test(f.name);
+function openAny(f){if(!f)return;if(f.type.startsWith('image/'))loadFile(f);else if(isJSON(f))importJSON(f);else if(isAudio(f))loadMusic(f);else toast('画像・曲・保存データ(.json)を入れてね',2500)}
+$('file').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+$('mfile').onchange=e=>{const f=e.target.files[0];if(f)loadMusic(f);e.target.value=''};
+$('jfile').onchange=e=>{const f=e.target.files[0];if(f)importJSON(f);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openAny(e.dataTransfer.files[0])});
+
+// ---------- 立体化（AIで奥行きを推定 → 視差＋陰影） ----------
+// Depth Anything V2 small（量子化 約25MB）を transformers.js でブラウザ内実行。押したときだけ読み込む
+const TJS_URL='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+let depth=null,depTex=null,depthPipe=null,TJ=null;
+function depthStatus(s){const el=$('d3st');if(el)el.textContent=s}
+async function makeDepth(){
+  if(!srcCanvas){toast('先に画像を読み込んでね',2000);return}
+  const btns=[$('d3Btn'),$('d3TopBtn')];btns.forEach(b=>b.disabled=true);
+  try{
+    if(!depthPipe){depthStatus('AIを準備中…');toast('AIを準備中…（初回は約25MBダウンロード）');
+      TJ=await import(TJS_URL);TJ.env.allowLocalModels=false;
+      depthPipe=await TJ.pipeline('depth-estimation','onnx-community/depth-anything-v2-small',{dtype:'q8',device:'wasm',
+        progress_callback:p=>{if(p.status==='progress'&&p.total&&/onnx$/.test(p.file||'')){const m=`AIモデル読み込み ${Math.round(p.loaded/p.total*100)}%`;depthStatus(m);toast(m)}}})}
+    depthStatus('奥行きを計算中…');toast('奥行きを計算中…');await new Promise(r=>setTimeout(r,30));
+    // 透過部分は灰色で埋めてから推定（黒だと手前扱いになりやすい）
+    const sc=Math.min(1,1024/Math.max(IW,IH)),c=document.createElement('canvas');c.width=Math.round(IW*sc);c.height=Math.round(IH*sc);
+    const x=c.getContext('2d');x.fillStyle='#808080';x.fillRect(0,0,c.width,c.height);x.drawImage(srcCanvas,0,0,c.width,c.height);
+    const blob=await new Promise(r=>c.toBlob(r,'image/png'));const img=await TJ.RawImage.fromBlob(blob);
+    const t0=performance.now();const out=await depthPipe(img);const d=out.depth;
+    setDepth(rawToCanvas(d.data,d.width,d.height,d.channels||1),true);
+    depthStatus(`作成済み（計算 ${((performance.now()-t0)/1000).toFixed(1)}秒）`);toast('立体になりました（マウスを動かしてみて）',2500);
+  }catch(e){console.error(e);depthStatus('失敗：'+e.message);toast('奥行きの作成に失敗：'+e.message,4000)}
+  btns.forEach(b=>b.disabled=false)}
+function rawToCanvas(data,w,h,ch){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),id=x.createImageData(w,h);
+  for(let i=0;i<w*h;i++){const v=data[i*ch];id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=v;id.data[i*4+3]=255}x.putImageData(id,0,0);return c}
+// 奥行き画像（明るい=手前）を最大512pxに → fresh(AIの生出力)ならぼかし＋被写体の範囲で正規化 → テクスチャと頂点へ
+function setDepth(src,fresh){
+  const sc=512/Math.max(IW,IH),w=Math.max(8,Math.round(IW*sc)),h=Math.max(8,Math.round(IH*sc));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  if(fresh)x.filter='blur(1.2px)';x.drawImage(src,0,0,w,h);x.filter='none';
+  const id=x.getImageData(0,0,w,h),px=id.data,data=new Uint8Array(w*h);for(let i=0;i<w*h;i++)data[i]=px[i*4];
+  const opq=i=>{const X=Math.min(IW-1,Math.floor((i%w+0.5)/w*IW)),Y=Math.min(IH-1,Math.floor((Math.floor(i/w)+0.5)/h*IH));return imgData[(Y*IW+X)*4+3]>=128};
+  if(fresh){const vs=[];for(let i=0;i<w*h;i++)if(opq(i))vs.push(data[i]);vs.sort((a,b)=>a-b);
+    const lo=vs.length?vs[Math.floor(vs.length*0.02)]:0,hi=vs.length?vs[Math.floor(vs.length*0.98)]:255,r=Math.max(1,hi-lo);
+    for(let i=0;i<w*h;i++){const v=Math.round(Math.max(0,Math.min(1,(data[i]-lo)/r))*255);data[i]=v;px[i*4]=px[i*4+1]=px[i*4+2]=v;px[i*4+3]=255}
+    x.putImageData(id,0,0)}
+  let s=0,n=0;for(let i=0;i<w*h;i++)if(opq(i)){s+=data[i];n++}
+  depth={w,h,data,canvas:c,zc:n?s/n/255:0.5};
+  // 陰影用の傾きマップ。欲しいのは「体の大きな丸み」だけ（細かい凹凸は元絵の陰影とケンカして汚れる）
+  // ・段差は残すエッジ保存ぼかしを大きめに（普通のぼかしだと輪郭のまわりに光の縁取りが出る）
+  const f=new Float32Array(w*h);for(let i=0;i<w*h;i++)f[i]=data[i]/255;
+  const r=Math.max(4,Math.round(Math.max(w,h)/40));for(let k=0;k<2;k++)bilateral(f,w,h,r,0.05);
+  const GX=new Float32Array(w*h),GY=new Float32Array(w*h),E=new Float32Array(w*h),ex=w/asp,ey=h;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;
+    GX[i]=(f[y*w+Math.min(w-1,x+1)]-f[y*w+Math.max(0,x-1)])/2*ex;GY[i]=(f[Math.min(h-1,y+1)*w+x]-f[Math.max(0,y-1)*w+x])/2*ey;
+    E[i]=Math.hypot(GX[i],GY[i])>4?1:0}
+  // ・体の丸みは傾き1〜3、輪郭（奥行きの段差）は10以上。段差の“帯”ごと陰影を消す（ギザギザの点々が出るため）
+  dilate(E,w,h,3);boxBlur(E,w,h,2);
+  const gm=new Uint8Array(w*h*3),enc=v=>Math.round(Math.max(0,Math.min(1,v/8*0.5+0.5))*255),ss=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)};
+  for(let i=0;i<w*h;i++){
+    const keep=1-Math.min(1,E[i]*1.5),soft=1/(1+Math.hypot(GX[i],GY[i])/3);// ・急な傾きはなだらかに（真っ黒防止）
+    gm[i*3]=enc(GX[i]*soft*keep);gm[i*3+1]=enc(GY[i]*soft*keep);
+    gm[i*3+2]=Math.round(keep*ss(0.15,0.35,data[i]/255)*255)}// B=陰影の効き具合（段差の帯と奥＝背景は0）
+  if(!depTex)depTex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,w,h,0,gl.RGB,gl.UNSIGNED_BYTE,gm);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.activeTexture(gl.TEXTURE0);
+  // 頂点用：手前側を少し外へ広げる（膨張）。輪郭の引き伸ばしがキャラではなく背景側で起きるように
+  const vd=new Float32Array(w*h);for(let i=0;i<w*h;i++)vd[i]=data[i]/255;
+  dilate(vd,w,h,Math.max(2,Math.round(w/N)));boxBlur(vd,w,h,1);
+  const sd=(u,v)=>{const fx=Math.min(w-1.001,Math.max(0,u*w-0.5)),fy=Math.min(h-1.001,Math.max(0,v*h-0.5)),x0=Math.floor(fx),y0=Math.floor(fy),ax=fx-x0,ay=fy-y0,g=(X,Y)=>vd[Y*w+X];
+    return(g(x0,y0)*(1-ax)+g(x0+1,y0)*ax)*(1-ay)+(g(x0,y0+1)*(1-ax)+g(x0+1,y0+1)*ax)*ay};
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)aDv[j*(N+1)+i]=sd(i/N,j/N);
+  gl.bindBuffer(gl.ARRAY_BUFFER,dBuf);gl.bufferData(gl.ARRAY_BUFFER,aDv,gl.DYNAMIC_DRAW)}
+// 横→縦の箱ぼかし（3回かけるとほぼガウス）
+function boxBlur(a,w,h,r){const t=new Float32Array(a.length),n=2*r+1;
+  for(let y=0;y<h;y++){let s=0;const o=y*w;for(let x=-r;x<=r;x++)s+=a[o+Math.min(w-1,Math.max(0,x))];
+    for(let x=0;x<w;x++){t[o+x]=s/n;s+=a[o+Math.min(w-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
+  for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(h-1,Math.max(0,y))*w+x];
+    for(let y=0;y<h;y++){a[y*w+x]=s/n;s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]}}}
+// 横→縦のエッジ保存ぼかし（値の差が sr より大きい所は混ぜない）
+function bilateral(a,w,h,r,sr){const t=new Float32Array(a.length),ws=[];for(let k=-r;k<=r;k++)ws.push(Math.exp(-k*k/(r*r*0.5)));
+  const pass=(src,dst,horiz)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=src[y*w+x];let s=0,sw=0;
+    for(let k=-r;k<=r;k++){const X=horiz?Math.min(w-1,Math.max(0,x+k)):x,Y=horiz?y:Math.min(h-1,Math.max(0,y+k)),v=src[Y*w+X],d=(v-c)/sr,wt=ws[k+r]*Math.exp(-d*d);s+=v*wt;sw+=wt}
+    dst[y*w+x]=s/sw}};
+  pass(a,t,true);pass(t,a,false)}
+// 最大値フィルタ（手前を広げる）
+function dilate(a,w,h,r){const t=new Float32Array(a.length);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let m=0;for(let k=-r;k<=r;k++){const X=x+k;if(X>=0&&X<w)m=Math.max(m,a[y*w+X])}t[y*w+x]=m}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let m=0;for(let k=-r;k<=r;k++){const Y=y+k;if(Y>=0&&Y<h)m=Math.max(m,t[Y*w+x])}a[y*w+x]=m}}
+function clearDepth(){depth=null;aDv.fill(0);gl.bindBuffer(gl.ARRAY_BUFFER,dBuf);gl.bufferData(gl.ARRAY_BUFFER,aDv,gl.DYNAMIC_DRAW);depthStatus('未作成')}
+
+// ---------- 保存 / 読込（画像＋位置合わせ＋設定を1つのJSONに） ----------
+const SAVE_KEYS=['str','soft','breath','autoBlink','skin','skinAuto','mcol','tcol','bcol','ckY','bpm','pat','rStr','mMode','mskin','mskinAuto','mLen','mThk','mCurve','d3amt','d3tilt','d3light','d3mouse','d3auto','gazeMouse','gazeX','gazeY','tapHit','holdRep'];
+async function exportJSON(){
+  if(!srcBlob){toast('先に画像を読み込んでね',2000);return}
+  const image=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(srcBlob)});
+  const settings={};SAVE_KEYS.forEach(k=>settings[k]=P[k]);
+  const data={app:'yusayusa',ver:1,image,markers:{M:JSON.parse(JSON.stringify(M)),SH:JSON.parse(JSON.stringify(SH)),IC:JSON.parse(JSON.stringify(IC))},
+    points:XP.map(p=>({id:p.id,type:p.type,soft:p.soft})),settings,bg:$('bg').value,depth:depth?depth.canvas.toDataURL('image/png'):null};
+  const d=new Date(),z=v=>String(v).padStart(2,'0');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download=`yusayusa_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.json`;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('保存しました',1500)}
+async function importJSON(f){let d;
+  try{d=JSON.parse(await f.text())}catch(e){toast('JSONを読めませんでした',2500);return}
+  if(!d||d.app!=='yusayusa'||typeof d.image!=='string'||!/^data:image\/[\w.+-]+;base64,/.test(d.image)){toast('ゆさゆさくんの保存データではありません',2500);return}
+  try{srcBlob=await (await fetch(d.image)).blob()}catch(e){toast('画像データが壊れています',2500);return}
+  loadImage(d.image,()=>{applyState(d);setEdit(false);toast('読み込みました',1500);
+    if(typeof d.depth==='string'&&/^data:image\/png;base64,/.test(d.depth)){const im=new Image();
+      im.onload=()=>{setDepth(im,false);depthStatus('作成済み（保存データから）')};im.src=d.depth}})}
+function applyState(d){
+  const num=v=>typeof v==='number'&&isFinite(v),pt=v=>Array.isArray(v)&&v.length===2&&v.every(num),shp=v=>!!v&&num(v.rx)&&num(v.ry)&&num(v.a);
+  const m=d.markers||{},MM=m.M||{},SS=m.SH||{};
+  for(const k of['bl','br','el','er','mo','pv'])if(pt(MM[k]))M[k]=MM[k].slice();
+  for(const k of['bl','br','el','er','mo'])if(shp(SS[k]))SH[k]={rx:SS[k].rx,ry:SS[k].ry,a:SS[k].a};
+  const II=m.IC||{};for(const k of['el','er'])IC[k]=pt(II[k])&&Math.hypot(...II[k])<=1?II[k].slice():[0,0];
+  XP=[];
+  for(const p of(Array.isArray(d.points)?d.points:[]).slice(0,XN)){
+    if(!p||typeof p.id!=='string'||!/^x\d+$/.test(p.id)||!pt(MM[p.id])||!shp(SS[p.id]))continue;
+    M[p.id]=MM[p.id].slice();SH[p.id]={rx:SS[p.id].rx,ry:SS[p.id].ry,a:SS[p.id].a};
+    XP.push({id:p.id,type:p.type?1:0,soft:num(p.soft)?p.soft:1,dir:1,x:new Sp(70,3),y:new Sp(70,3)});xid=Math.max(xid,+p.id.slice(1)+1)}
+  const s=d.settings||{};
+  for(const k of SAVE_KEYS){const v=s[k],cur=P[k];if(v===undefined)continue;
+    if(typeof cur==='number'&&num(v))P[k]=v;
+    else if(typeof cur==='boolean'&&typeof v==='boolean')P[k]=v;
+    else if(typeof cur==='string'&&typeof v==='string'&&(k==='pat'?PATS.includes(v):/^#[0-9a-f]{6}$/i.test(v)))P[k]=v}
+  P.mMode=Math.min(2,Math.max(0,Math.round(P.mMode)));
+  if(typeof d.bg==='string'&&[...$('bg').options].some(o=>o.value===d.bg)){$('bg').value=d.bg;$('bg').onchange({target:$('bg')})}
+  syncPanel()}
+// 設定パネルの表示を P に合わせる
+function syncPanel(){
+  ['str','soft','ckY','rStr','bpm','d3amt','d3tilt','d3light','gazeX','gazeY'].forEach(k=>{const e=$('r_'+k);if(e)e.value=P[k]});$('bpmV').textContent=P.bpm;
+  $('k_gaze').checked=P.gazeMouse;$('k_tapHit').checked=P.tapHit;$('k_holdRep').checked=P.holdRep;$('k_d3mouse').checked=P.d3mouse;$('k_d3auto').checked=P.d3auto;
+  ['skin','mcol','tcol','bcol'].forEach(k=>$('c_'+k).value=P[k]);$('s_pat').value=P.pat;
+  $('k_breath').checked=P.breath;$('k_autoBlink').checked=P.autoBlink}
 addEventListener('paste',e=>{for(const it of e.clipboardData.items)if(it.type.startsWith('image/')){loadFile(it.getAsFile());break}});
 function autoSkin(){if(!imgData||!P.skinAuto)return;let r=0,g=0,b=0,n=0;
   for(const k of['el','er']){const s=SH[k],m=M[k],dx0=-Math.sin(s.a)*s.ry*1.8,dy0=Math.cos(s.a)*s.ry*1.8;
     const cx=Math.round((m[0]+dx0)/asp*IW),cy=Math.round((m[1]+dy0)*IH);
     for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=IW||y>=IH)continue;const i=(y*IW+x)*4;if(imgData[i+3]<200)continue;r+=imgData[i];g+=imgData[i+1];b+=imgData[i+2];n++}}
   if(!n)return;const h=v=>Math.round(v/n).toString(16).padStart(2,'0');P.skin='#'+h(r)+h(g)+h(b);const el=$('c_skin');if(el)el.value=P.skin}
+// 口まわりの肌色：口の楕円のすぐ外側をぐるっと拾い、暗い線・髪・明るすぎる所を除いて平均
+function autoMSkin(){if(!imgData||!P.mskinAuto)return;const m=M.mo,s=SH.mo,cs=[];
+  for(const k of[1.12,1.25,1.4])for(let i=0;i<48;i++){const t=i/48*Math.PI*2,v=rotv([Math.cos(t)*s.rx*k,Math.sin(t)*s.ry*k],s.a);
+    const x=Math.round((m[0]+v[0])/asp*IW),y=Math.round((m[1]+v[1])*IH);if(x<0||y<0||x>=IW||y>=IH)continue;
+    const j=(y*IW+x)*4;if(imgData[j+3]<200)continue;const c=[imgData[j],imgData[j+1],imgData[j+2]];cs.push({c,l:c[0]*0.3+c[1]*0.59+c[2]*0.11})}
+  if(cs.length<8)return;cs.sort((a,b)=>a.l-b.l);const pick=cs.slice(Math.floor(cs.length*0.35),Math.ceil(cs.length*0.9));
+  const avg=i=>Math.round(pick.reduce((a,p)=>a+p.c[i],0)/pick.length).toString(16).padStart(2,'0');
+  P.mskin='#'+avg(0)+avg(1)+avg(2);const el=$('c_mskin');if(el)el.value=P.mskin}
 
 // ---------- auto placement ----------
 let srcCanvas=null,toastT=0;
@@ -454,7 +948,7 @@ Breast boxes cover each breast including clothing. Use null for any part that is
     if(!txt)throw new Error('応答なし（'+(j.promptFeedback?.blockReason||j.candidates?.[0]?.finishReason||'不明')+'）');
     const r=JSON.parse(txt.replace(/^```(json)?|```$/g,'').trim());
     const got=applyDetect(r);
-    autoSkin();showSel();
+    autoSkin();autoMSkin();showSel();
     toast(got.length?`自動配置：${got.join('・')}（ずれは手で直してね）`:'検出できませんでした。手動で合わせてね',3500);
   }catch(e){toast('自動配置に失敗：'+e.message,4000)}
   $('autoBtn').disabled=false}
@@ -480,10 +974,32 @@ $('autoBtn').onclick=autoDetect;
 
 // ---------- panel ----------
 const panel=$('panel');
+// 操作一覧（設定パネルとヘルプで共用）
+const KEYS_TXT=`【キーボード】
+Z 左乳 / X 両乳 / C 右乳
+W・↑ 縦揺れ   A・← / D・→ 横揺れ
+S・↓ スウィング   E 拡縮
+Q 目パチ   Space(長押し) 口パチ
+1〜9 揺れポイント個別 / V 全ポイント
+T 照れ(ON/OFF)  G 汗  F ハート
+R リズム(ON/OFF)  B タップテンポ
+M 曲の再生/一時停止
+H UI隠す   0 表示リセット   ? 使い方
+【コントローラー】
+A 両乳 / LB 左乳 / RB 右乳
+B・十字↑ 縦揺れ  十字←→ 横揺れ
+十字↓ 全ポイント  X スウィング  Y 拡縮
+LT 目パチ  RT(長押し) 口パチ
+SELECT 照れ  START リズム
+L3 汗  R3 ハート  左スティック 傾ける
+右スティック 立体の向き（AI立体化後）
+【表示】ドラッグで移動・ピンチ/ホイールで拡縮`;
 const rng=(k,l,a,b,s,extra='')=>`<label>${l}${extra}<input type="range" id="r_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`;
 panel.innerHTML=`<h4>調整</h4>${rng('str','揺れの強さ',0.3,2.5,0.05)}${rng('soft','胸のやわらかさ',0.4,2.5,0.05)}
 <label>肌色(目パチ用)<span><input type="color" id="c_skin" value="${P.skin}"> <button class="btn" id="skinAuto" style="padding:2px 6px">自動</button></span></label>
 <label>口の中の色<input type="color" id="c_mcol" value="${P.mcol}"></label><label>舌の色<input type="color" id="c_tcol" value="${P.tcol}"></label>
+<h4>視線</h4><label>瞳がマウスを追う<input type="checkbox" id="k_gaze" checked></label>
+${rng('gazeX','横の動き',0,0.4,0.01)}${rng('gazeY','上下の動き',0,0.3,0.01)}
 <h4>照れ</h4><label>頬の色<input type="color" id="c_bcol" value="${P.bcol}"></label>${rng('ckY','頬の位置(目からの距離)',1,4,0.05)}
 <h4>リズム</h4><label>リズムON<input type="checkbox" id="k_rhythm"></label>
 ${rng('bpm','BPM ',50,220,1,'<span id="bpmV">'+P.bpm+'</span>')}
@@ -494,26 +1010,21 @@ ${rng('rStr','ノリの強さ',0.2,1.5,0.05)}
 <label>APIキー<input type="password" id="g_key" placeholder="未設定なら手動"></label>
 <label>モデル<input type="text" id="g_model" value="gemini-2.5-flash"></label>
 <label>読み込み時に自動実行<input type="checkbox" id="g_auto" checked></label>
+<h4>立体（AIで奥行き）</h4>
+<label><span>奥行き <small id="d3st" style="opacity:.7">未作成</small></span><button class="btn" id="d3Btn" style="padding:2px 8px">AIで作る</button></label>
+${rng('d3amt','立体の強さ',0,0.8,0.01)}${rng('d3tilt','傾きの大きさ',0,0.6,0.01)}${rng('d3light','光と影',0,1.5,0.01)}
+<label>マウスで傾ける<input type="checkbox" id="k_d3mouse" checked></label><label>ゆっくり回る<input type="checkbox" id="k_d3auto"></label>
+<label>スマホの傾き（ジャイロ）<input type="checkbox" id="k_d3gyro"></label>
 <h4>オプション</h4>
+<label>クリックで揺らす（胸・揺れポイント・目）<input type="checkbox" id="k_tapHit" checked></label>
+<label>押しっぱなしで連打（間隔＝BPM・強さ＝ノリの強さ）<input type="checkbox" id="k_holdRep" checked></label>
 <label>呼吸<input type="checkbox" id="k_breath" checked></label><label>自動まばたき<input type="checkbox" id="k_autoBlink" checked></label><label>マイクで口パク<input type="checkbox" id="k_mic"></label>
-<h4>操作</h4><pre>【キーボード】
-Z 左乳 / X 両乳 / C 右乳
-W・↑ 縦揺れ   A・← / D・→ 横揺れ
-S・↓ スウィング   E 拡縮
-Q 目パチ   Space(長押し) 口パチ
-1〜4 揺れポイント個別 / V 全ポイント
-T 照れ(ON/OFF)  G 汗  F ハート
-R リズム(ON/OFF)  B タップテンポ
-H UI隠す   0 表示リセット
-【コントローラー】
-A 両乳 / LB 左乳 / RB 右乳
-B・十字↑ 縦揺れ  十字←→ 横揺れ
-十字↓ 全ポイント  X スウィング  Y 拡縮
-LT 目パチ  RT(長押し) 口パチ
-SELECT 照れ  START リズム
-L3 汗  R3 ハート  左スティック 傾ける
-【表示】ドラッグで移動・ピンチ/ホイールで拡縮</pre>`;
-['str','soft','ckY','rStr'].forEach(k=>$('r_'+k).oninput=e=>P[k]=+e.target.value);
+<h4>操作</h4><button class="btn" id="helpBtn2">使い方を見る（?キー）</button><pre>${KEYS_TXT}</pre>`;
+['str','soft','ckY','rStr','d3amt','d3tilt','d3light','gazeX','gazeY'].forEach(k=>$('r_'+k).oninput=e=>P[k]=+e.target.value);
+$('k_gaze').onchange=e=>P.gazeMouse=e.target.checked;$('k_tapHit').onchange=e=>P.tapHit=e.target.checked;$('k_holdRep').onchange=e=>{P.holdRep=e.target.checked;if(!P.holdRep)RP.clear()};
+$('d3Btn').onclick=$('d3TopBtn').onclick=makeDepth;
+$('k_d3mouse').onchange=e=>P.d3mouse=e.target.checked;$('k_d3auto').onchange=e=>P.d3auto=e.target.checked;
+$('k_d3gyro').onchange=e=>setGyro(e.target.checked);
 $('r_bpm').oninput=e=>{P.bpm=+e.target.value;$('bpmV').textContent=P.bpm};
 $('s_pat').onchange=e=>P.pat=e.target.value;$('tapBtn').onclick=tapTempo;
 $('k_rhythm').onchange=e=>setTog('rhythm',e.target.checked);
@@ -525,35 +1036,111 @@ $('g_key').value=G.key;$('g_model').value=G.model;$('g_auto').checked=G.auto;
 $('g_key').onchange=e=>{G.key=e.target.value.trim();ls.set('yusa_gkey',G.key)};
 $('g_model').onchange=e=>{G.model=e.target.value.trim()||'gemini-2.5-flash';ls.set('yusa_gmodel',G.model)};
 $('g_auto').onchange=e=>{G.auto=e.target.checked;ls.set('yusa_gauto',G.auto?'1':'0')};
-$('setBtn').onclick=()=>{panel.classList.toggle('show');$('setBtn').classList.toggle('on')};
+$('setBtn').onclick=()=>setPanel(!panel.classList.contains('show'));
 $('hideBtn').onclick=$('uiBack').onclick=()=>act('hideui',true);
 $('bg').onchange=e=>{const v=e.target.value;stage.className=v==='checker'?'checker':'';stage.style.background=v==='checker'?'':v};
+$('saveBtn').onclick=exportJSON;
+$('mPlay').onclick=mPlay;
+$('mSeek').addEventListener('pointerdown',()=>MU.seeking=true);
+$('mSeek').addEventListener('change',e=>{MU.seeking=false;if(MU.buf)mSeek(+e.target.value*MU.buf.duration)});
+$('mX2').onclick=()=>{if(!MU.base)return;MU.mult=Math.min(2,MU.mult*2);deriveBeats();updMbar(true)};
+$('mH2').onclick=()=>{if(!MU.base)return;MU.mult=Math.max(0.5,MU.mult/2);deriveBeats();updMbar(true)};
+$('mSing').onchange=e=>MU.sing=e.target.checked;
+$('mClose').onclick=()=>{mStopSrc();MU.playing=false;MU.buf=MU.base=null;MU.beats=[];$('mbar').classList.remove('show')};
+
+// ---------- 使い方（ヘルプ） ----------
+const HELP=[
+['はじめに',`<ol>
+<li><b>画像を選ぶ</b>：「画像を選ぶ」か、画面にドロップ・貼り付け。背景が透明なPNGがいちばんきれいに揺れます</li>
+<li><b>位置合わせ</b>：読み込むと位置合わせになります。胸・目・口・足元の印をキャラに合わせます（下の「位置合わせ」）</li>
+<li><b>揺らす</b>：もう一度「位置合わせ」を押して終了。キー・下のボタン・ゲームパッド・クリックで揺らします</li>
+<li><b>保存</b>：「保存」で画像と印と設定を1つのファイルに。次からは「読込」ですぐ遊べます</li></ol>`],
+['位置合わせ',`<ul>
+<li>印は<b>ドラッグで移動</b>、<b>タップで選択</b>。選ぶと下のバーで 幅・高さ・角度 を変えられます（▾でたたむ）</li>
+<li>空いた所のドラッグで画面を動かし、ピンチ／ホイールで拡大。「表示リセット」か <kbd>0</kbd> で元に戻ります</li>
+<li><b>左乳・右乳</b>：揺れる範囲。左右は「反対側にコピー」でそろえられます</li>
+<li><b>左目・右目</b>：睫毛ごと囲います（まばたき用）。目を選ぶと出る白い＋「瞳」を黒目の中心へ動かすと、視線がきれいに動きます（「瞳を中央に」で戻す）</li>
+<li><b>口</b>：閉じた口の線に合わせます。「口の描き方」で3通り
+  <ul><li>元の線を割る：口の線を上下に開く</li><li>線を描き足す：元の絵の上に口を描く（長さ・太さ・カーブを調整、太さ0で線なし）</li>
+  <li>元の口を肌色で消して描く：もともと口が開いている絵に</li></ul></li>
+<li><b>足元</b>：体が揺れるときの支点。透明PNGなら自動で置かれます</li>
+<li><b>＋揺れポイント</b>（最大10個）：髪・耳・リボンなどを揺らす範囲
+  <ul><li>ぷるん：真ん中がぷるっと揺れる ／ ぶらぶら：<b>楕円から出ている線の側が根元</b>で、先ほど大きく揺れる（ツインテール向き）</li>
+  <li>「複製」で少しずらしてコピー、「左右反転で複製」で反対側に鏡写し。「削除」で消す</li></ul></li>
+<li>選んでいる印は、楕円の内側のどこをつかんでも動かせます</li>
+<li><b>自動配置</b>：設定でGemini APIキーを入れると、目・口・胸を自動で置きます（キーが無ければ手動）</li></ul>`],
+['揺らす',`<ul>
+<li><b>キー・ボタン・パッド</b>（一覧は下）。体の揺れは胸や揺れポイントにも遅れて伝わります</li>
+<li><b>クリック／タップ</b>：位置合わせ中でなければ、胸・揺れポイント・目をクリックすると揺れます（目はまばたき）。指の形のカーソルが目印</li>
+<li><b>押しっぱなしで連打</b>：押し続けると、リズムの「BPM」の間隔・「ノリの強さ」の強さで揺らし続けます</li>
+<li><b>視線</b>：瞳がマウスを追います（設定「視線」で動きの大きさ・オフ）</li>
+<li><b>口パチ</b>：<kbd>Space</kbd> を押している間しゃべります。設定でマイクに合わせて口パクも</li></ul>
+<pre>${KEYS_TXT}</pre>`],
+['リズム・曲',`<ul>
+<li><b>リズム</b>（<kbd>R</kbd>）：設定のBPMに合わせて自動でノリます。「ノリ方」5種類と「ノリの強さ」。<kbd>B</kbd> を曲に合わせて叩くとBPMを測れます</li>
+<li><b>曲</b>：「♪曲」か音声ファイルをドロップ。拍を自動で見つけて、曲の盛り上がりに合わせて動きます
+  <ul><li>下のバーで再生・シーク。<kbd>M</kbd> で再生／停止</li>
+  <li>ノリが遅い／速いときは ×2 ／ ÷2</li><li>「口パク」をオンにすると歌に合わせて口が動きます</li></ul></li></ul>`],
+['立体（AI立体化）',`<ul>
+<li>位置合わせ中の「AI立体化」（設定の「AIで作る」でも）で、絵の奥行きをAIが推定して立体的に動きます。<span class="note">初回だけ約25MBをダウンロード、計算は数秒</span></li>
+<li>マウスの位置・右スティック・スマホの傾き（ジャイロ）・「ゆっくり回る」で向きが変わります</li>
+<li>設定「立体の強さ」「傾きの大きさ」「光と影」で調整</li></ul>`],
+['保存・読込・表示',`<ul>
+<li><b>保存</b>：画像・印・設定・奥行きを1つのJSONファイルに。曲は入りません</li>
+<li><b>読込</b>：「読込」かJSONファイルをドロップ</li>
+<li><b>背景</b>：市松・緑（クロマキー合成用）・白・黒・灰</li>
+<li><b>UI隠す</b>（<kbd>H</kbd>）：絵だけにします。右下の「UI」で戻ります</li></ul>`],
+['困ったとき',`<ul>
+<li>揺れが小さい／大きい → 設定「揺れの強さ」「胸のやわらかさ」、揺れポイントは「やわらかさ」</li>
+<li>まばたきの肌の色が合わない → 設定「肌色（目パチ用）」の「自動」か色を選ぶ</li>
+<li>口を閉じても元の口が見える → 口の描き方を「元の口を肌色で消して描く」に</li>
+<li>瞳が動くと形が崩れる → 目を選んで「瞳」の＋を黒目の中心へ。目の印を少し大きくすると余裕ができます</li>
+<li>画像の四角い端が見える → 背景が透明なPNGを使ってください</li>
+<li>クリックしたくないのに揺れる → 設定「クリックで揺らす」をオフ</li></ul>`]];
+$('helpToc').innerHTML=HELP.map((h,i)=>`<button class="btn" data-h="${i}">${h[0]}</button>`).join('');
+$('helpBody').innerHTML=HELP.map((h,i)=>`<h3 id="help${i}">${h[0]}</h3>${h[1]}`).join('')+
+  '<p class="note" style="margin-top:18px;text-align:right">ゆさゆさくん ／ <a href="https://ichinoji-maruichi.github.io/" target="_blank" rel="noopener" style="color:#ff8fb0">マルイチソフト</a></p>';
+$('helpToc').onclick=e=>{const b=e.target.closest('[data-h]');if(b)$('help'+b.dataset.h).scrollIntoView({block:'start'})};
+function setHelp(v){$('help').classList.toggle('show',v);if(v){$('helpBody').scrollTop=0;$('helpClose').focus()}}
+$('helpBtn').onclick=$('helpBtn2').onclick=()=>setHelp(true);
+$('helpClose').onclick=()=>setHelp(false);
+$('help').onclick=e=>{if(e.target.id==='help')setHelp(false)};// 外側をクリックで閉じる
+const helpOpen=()=>$('help').classList.contains('show');
 
 // ---------- input ----------
 document.querySelectorAll('#ctrl button').forEach(b=>{const a=b.dataset.a;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);act(a,true)});
-  const up=()=>act(a,false);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);
+    if(REP.has(a))holdStart('c'+a,k=>act(a,true,k));else act(a,true)});
+  const up=()=>{holdEnd('c'+a);act(a,false)};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)});
 const KM={KeyZ:'bL',KeyX:'bB',KeyC:'bR',KeyW:'bounce',ArrowUp:'bounce',KeyA:'swayL',ArrowLeft:'swayL',KeyD:'swayR',ArrowRight:'swayR',KeyS:'swing',ArrowDown:'swing',KeyE:'pulse',KeyQ:'blink',KeyH:'hideui',
-  KeyV:'xall',KeyT:'tere',KeyG:'sweat',KeyF:'heart',KeyR:'rhythm',KeyB:'tap'};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  KeyV:'xall',KeyT:'tere',KeyG:'sweat',KeyF:'heart',KeyR:'rhythm',KeyB:'tap',KeyM:'music'};
+addEventListener('keydown',e=>{const tg=e.target,tn=tg.tagName;
+  // 文字入力・選択中は無視。スライダー/チェックボックスにフォーカスがあっても（矢印キー以外の）ショートカットは効かせる
+  if(tn==='SELECT'||tn==='TEXTAREA'||(tn==='INPUT'&&!['range','checkbox','color'].includes(tg.type)))return;
+  if(tn==='INPUT'&&e.code.startsWith('Arrow'))return;
+  if(e.key==='?'){e.preventDefault();setHelp(!helpOpen());return}
+  if(helpOpen()){if(e.key==='Escape')setHelp(false);return}// 使い方を開いている間は揺らさない（スクロールのキーはそのまま）
   if(e.code==='Space'){e.preventDefault();hold.key=true;return}
   if(e.code==='Digit0'){$('viewBtn').click();return}
-  const dn=/^Digit([1-4])$/.exec(e.code);if(dn){if(!e.repeat)hitX(+dn[1]-1);return}
-  const a=KM[e.code];if(a){e.preventDefault();if(!e.repeat)act(a,true)}});
-addEventListener('keyup',e=>{if(e.code==='Space')hold.key=false});
+  const dn=/^Digit([1-9])$/.exec(e.code);if(dn){if(!e.repeat)holdStart('k'+e.code,k=>hitX(+dn[1]-1,k));return}
+  const a=KM[e.code];if(a){e.preventDefault();if(!e.repeat){if(REP.has(a))holdStart('k'+e.code,k=>act(a,true,k));else act(a,true)}}});
+addEventListener('keyup',e=>{if(e.code==='Space')hold.key=false;holdEnd('k'+e.code)});
 const PM={0:'bB',4:'bL',5:'bR',1:'bounce',12:'bounce',2:'swing',3:'pulse',14:'swayL',15:'swayR',6:'blink',13:'xall',8:'tere',9:'rhythm',10:'sweat',11:'heart'};
 let prevB=[];
 function pollPad(){let ps=[];try{ps=navigator.getGamepads?navigator.getGamepads():[]}catch(e){}let gp=null;for(const p of ps)if(p){gp=p;break}
-  $('padst').textContent=gp?'🎮 接続中':'🎮 未接続';if(!gp){sway.t=0;hold.pad=false;return}
-  gp.buttons.forEach((b,i)=>{const p=b.pressed||b.value>0.5;if(p&&!prevB[i]&&PM[i])act(PM[i],true);prevB[i]=p});
+  $('padst').textContent=gp?'🎮 接続中':'🎮 未接続';if(!gp){sway.t=0;hold.pad=false;padRS=[0,0];return}
+  const dz=v=>Math.abs(v||0)>0.15?v:0;padRS=[dz(gp.axes[2]),dz(gp.axes[3])];
+  gp.buttons.forEach((b,i)=>{const p=b.pressed||b.value>0.5,a=PM[i];
+    if(a&&p&&!prevB[i]){if(REP.has(a))holdStart('p'+i,k=>act(a,true,k));else act(a,true)}
+    if(!p&&prevB[i])holdEnd('p'+i);prevB[i]=p});
   hold.pad=!!(gp.buttons[7]&&(gp.buttons[7].pressed||gp.buttons[7].value>0.3));
   const ax=gp.axes[0]||0;sway.t=Math.abs(ax)>0.15?ax*0.07:0}
 
 // ---------- loop ----------
 let last=performance.now();
-function loop(t){const dt=Math.min((t-last)/1000,1/20);last=t;pollPad();physics(dt,t/1000);draw();drawOv();requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min((t-last)/1000,1/20);last=t;pollPad();physics(dt,t/1000);draw();drawOv();updMbar();requestAnimationFrame(loop)}
 resize();requestAnimationFrame(loop);
-window.__y={M,SH,P,V,hold,B,setEdit,act,get XP(){return XP}};
+window.__y={M,SH,IC,P,V,RP,hold,B,MU,setEdit,act,autoMSkin,analyzeMusic,loadMusic,importJSON,exportJSON,makeDepth,TL,MS,get depth(){return depth},get XP(){return XP}};
 }
 </script>
 </body></html>
